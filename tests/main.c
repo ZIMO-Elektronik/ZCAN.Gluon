@@ -165,6 +165,26 @@ static void test_net_ping(void) {
   CHECK(!zcan_net_ping_evt_parse(&m, &e)); // REQ is not an EVT
 }
 
+// Reply puts the rejected frame's group into DB3 and cmd into DB4
+static void test_net_interface_error_reply(void) {
+  zcan_msg rejected;
+  zcan_msg_init(&rejected, ZCAN_GRP_ACCESSORY, 0x06u, Z_CMD, 0xC0C2u);
+  zcan_msg m;
+  zcan_net_interface_error_reply(&m, 0xD123u, &rejected, 0x12345678u);
+  uint8_t const wire[8] = {0x23, 0xD1, 0x01, 0x06, 0x78, 0x56, 0x34, 0x12};
+  CHECK(m.group == ZCAN_GRP_NETWORK && m.cmd == ZCAN_NET_INTERFACE_ERROR &&
+        m.mode == Z_ACK && m.nid == 0xD123u);
+  CHECK(m.len == 8);
+  CHECK(memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_net_interface_error e = {0, 0, 0, 0};
+  CHECK(zcan_net_interface_error_parse(&m, &e));
+  CHECK(e.nid == 0xD123u && e.group == 0x01u && e.cmd == 0x06u &&
+        e.value == 0x12345678u);
+  m.len = 7;
+  CHECK(!zcan_net_interface_error_parse(&m, &e));
+}
+
 // System group [0x00] against bytes worked out by hand from spec 4.41
 static void test_sys_state(void) {
   zcan_msg m;
@@ -269,6 +289,7 @@ int main(void) {
   test_put_overflow();
   test_reader();
   test_net_ping();
+  test_net_interface_error_reply();
   test_sys_state();
   test_sys_reset();
   test_sys_error();

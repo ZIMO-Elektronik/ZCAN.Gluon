@@ -46,3 +46,37 @@ bool zcan_net_ping_evt_parse(zcan_msg const* m, zcan_net_ping_evt* p) {
   p->session = zcan_read_u16(&r);
   return r.ok;
 }
+
+void zcan_net_interface_error_build(zcan_msg* m,
+                                    uint16_t own_nid,
+                                    zcan_net_interface_error const* p) {
+  zcan_msg_init(m, ZCAN_GRP_NETWORK, ZCAN_NET_INTERFACE_ERROR, Z_ACK, own_nid);
+  zcan_put_u16(m, p->nid);   // DB1-2
+  zcan_put_u8(m, p->group);  // DB3
+  zcan_put_u8(m, p->cmd);    // DB4
+  zcan_put_u32(m, p->value); // DB5-8
+}
+
+bool zcan_net_interface_error_parse(zcan_msg const* m,
+                                    zcan_net_interface_error* p) {
+  if (m->group != ZCAN_GRP_NETWORK || m->cmd != ZCAN_NET_INTERFACE_ERROR ||
+      m->mode != Z_ACK)
+    return false;
+  zcan_reader r = zcan_reader_init(m);
+  p->nid = zcan_read_u16(&r);
+  p->group = zcan_read_u8(&r);
+  p->cmd = zcan_read_u8(&r);
+  p->value = zcan_read_u32(&r);
+  return r.ok;
+}
+
+// group is cast: it may hold unnamed values from the bus, and IAR warns on
+// mixing enum and integer types
+void zcan_net_interface_error_reply(zcan_msg* m,
+                                    uint16_t own_nid,
+                                    zcan_msg const* rejected,
+                                    uint32_t value) {
+  zcan_net_interface_error const e = {
+    own_nid, (uint8_t)rejected->group, rejected->cmd, value};
+  zcan_net_interface_error_build(m, own_nid, &e);
+}
