@@ -1,0 +1,96 @@
+/* ZIMO website retro look on top of sphinx_rtd_theme */
+
+body, .rst-content, .wy-menu-vertical {
+  font-family: Verdana, Tahoma, Arial, sans-serif;
+}
+
+/* page background: ZIMO cream */
+.wy-body-for-nav, .wy-nav-content-wrap { background: #ffffe8; }
+
+/* content: pale blue panel with a blue top rule, like the "Aktuelles" box */
+.wy-nav-content {
+  background: #eef5ff;
+  border-top: 3px solid #2a5aa0;
+  max-width: 960px;
+}
+
+/* sidebar: cream column, nav entries as blue buttons */
+.wy-nav-side { background: #ffffe8; border-right: 1px solid #c8d4e8; }
+.wy-side-nav-search {
+  background: linear-gradient(#8fb4e8, #5d8fd8);
+  border-bottom: 3px solid #2a5aa0;
+}
+.wy-side-nav-search > a, .wy-side-nav-search .wy-dropdown > a {
+  color: #fff;
+  font-style: italic;
+  font-weight: bold;
+  text-shadow: 1px 1px 0 #1d3f7a;
+}
+.wy-side-nav-search input[type=text] { border-color: #2a5aa0; border-radius: 0; }
+
+.wy-menu-vertical a {
+  color: #fff;
+  background: #3a6cc0;
+  border-bottom: 1px solid #fff;
+  font-style: italic;
+  font-weight: bold;
+}
+.wy-menu-vertical a:hover { background: #2a5aa0; color: #ffd84a; }
+.wy-menu-vertical p.caption { color: #2a5aa0; font-style: italic; }
+
+/* nested / current entries: grey "tab" style */
+.wy-menu-vertical li.current { background: #e4e4e4; }
+.wy-menu-vertical li.current a,
+.wy-menu-vertical li.toctree-l2 a, .wy-menu-vertical li.toctree-l3 a {
+  background: #d8d8d8;
+  color: #3a5a8a;
+  border: none;
+}
+.wy-menu-vertical li.current > a, .wy-menu-vertical li.on a {
+  background: #2a5aa0;
+  color: #fff;
+}
+.wy-menu-vertical li.current a:hover { background: #c8c8c8; color: #2a5aa0; }
+
+/* mobile top bar */
+.wy-nav-top { background: #3a6cc0; }
+.wy-nav-top a { font-style: italic; }
+
+/* headings: thin italic ZIMO blue */
+.rst-content h1, .rst-content h2, .rst-content h3, .rst-content h4 {
+  font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-weight: normal;
+  color: #2a5aa0;
+}
+.rst-content h1 { font-size: 2.2em; }
+.rst-content h2 { color: #0a7ad8; font-weight: bold; }
+
+/* links: classic underlined blue */
+a, .rst-content a { color: #1a44b8; text-decoration: underline; }
+a:visited { color: #6a3aa8; }
+a:hover { color: #e00000; }
+
+/* code blocks and inline code */
+.rst-content pre, .highlight { background: #ffffe8 !important; border-color: #c8d4e8; }
+.rst-content code.literal { color: #c00000; background: #fff; border-color: #c8d4e8; }
+
+/* API signatures (breathe) */
+.rst-content dl:not(.docutils) dt, html.writer-html5 .rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.citation):not(.glossary):not(.simple) > dt {
+  background: #dce8fa;
+  border-top: 3px solid #2a5aa0;
+  color: #1d3f7a;
+}
+
+/* admonitions: orange/yellow ZIMO badge look */
+.rst-content .admonition-title { background: #ffa500 !important; color: #000; font-weight: bold; }
+.rst-content .admonition { background: #fff7d0 !important; }
+
+/* "Next / Previous" buttons as orange badges */
+.btn-neutral {
+  background: #ffa500 !important;
+  color: #000 !important;
+  font-weight: bold;
+  border-radius: 0;
+  text-decoration: none;
+}

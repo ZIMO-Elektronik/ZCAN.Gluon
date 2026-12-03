@@ -10,6 +10,8 @@ copyright = "2026, ZIMO Elektronik"
 extensions = ["myst_parser", "breathe"]
 exclude_patterns = ["_build"]
 html_theme = "sphinx_rtd_theme"
+html_static_path = ["_static"]
+html_css_files = ["zimo.css"]  # retro ZIMO website look
 
 breathe_projects = {"gluon": str(DOXYGEN_OUT / "xml")}
 breathe_default_project = "gluon"
