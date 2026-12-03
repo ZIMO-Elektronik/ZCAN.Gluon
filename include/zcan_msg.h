@@ -1,5 +1,5 @@
 /**
- * @file   zcan/msg.h
+ * @file   zcan_msg.h
  * @brief  ZCAN message type, 29-bit ID packing, little-endian field access
  * @author Endre Sinka
  * @date   3.12.2026
@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -91,3 +92,26 @@ void zcan_put_u16(zcan_msg* m, uint16_t v);
 
 /** Append v little-endian at data[len], len += 4. Nothing if it does not fit */
 void zcan_put_u32(zcan_msg* m, uint32_t v);
+
+/**
+ * Sequential payload reader for parsing; the counterpart of zcan_put_u8() etc.
+ * A read past len sets ok = false and returns 0; once ok is false every
+ * further read fails too, so one check of ok at the end covers all fields.
+ */
+typedef struct {
+  zcan_msg const* m;
+  uint8_t pos; /**< next byte to read */
+  bool ok;     /**< false once any read did not fit into len */
+} zcan_reader;
+
+/** Reader at data[0] of m, ok = true */
+zcan_reader zcan_reader_init(zcan_msg const* m);
+
+/** Read data[pos], pos += 1 */
+uint8_t zcan_read_u8(zcan_reader* r);
+
+/** Read little-endian data[pos..pos+1], pos += 2 */
+uint16_t zcan_read_u16(zcan_reader* r);
+
+/** Read little-endian data[pos..pos+3], pos += 4 */
+uint32_t zcan_read_u32(zcan_reader* r);

@@ -1,11 +1,11 @@
 /**
- * @file   msg.c
+ * @file   zcan_msg.c
  * @brief  ZCAN message type, 29-bit ID packing, little-endian field access
  * @author Endre Sinka
  * @date   3.12.2026
  */
 
-#include "zcan/msg.h"
+#include "zcan_msg.h"
 
 // Shifts, never casts or memcpy: correct on any host endianness and alignment
 
@@ -68,4 +68,44 @@ void zcan_put_u32(zcan_msg* m, uint32_t v) {
   if (m->len + sizeof v > sizeof m->data) return;
   zcan_set_u32(m->data + m->len, v);
   m->len += sizeof v;
+}
+
+zcan_reader zcan_reader_init(zcan_msg const* m) {
+  zcan_reader const r = {m, 0, true};
+  return r;
+}
+
+// Width via sizeof of the result type, like the puts
+
+uint8_t zcan_read_u8(zcan_reader* r) {
+  uint8_t v = 0;
+  if (!r->ok || r->pos + sizeof v > r->m->len) {
+    r->ok = false;
+    return 0;
+  }
+  v = r->m->data[r->pos];
+  r->pos += sizeof v;
+  return v;
+}
+
+uint16_t zcan_read_u16(zcan_reader* r) {
+  uint16_t v = 0;
+  if (!r->ok || r->pos + sizeof v > r->m->len) {
+    r->ok = false;
+    return 0;
+  }
+  v = zcan_get_u16(r->m->data + r->pos);
+  r->pos += sizeof v;
+  return v;
+}
+
+uint32_t zcan_read_u32(zcan_reader* r) {
+  uint32_t v = 0;
+  if (!r->ok || r->pos + sizeof v > r->m->len) {
+    r->ok = false;
+    return 0;
+  }
+  v = zcan_get_u32(r->m->data + r->pos);
+  r->pos += sizeof v;
+  return v;
 }

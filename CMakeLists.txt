@@ -25,7 +25,21 @@ if(PROJECT_IS_TOP_LEVEL)
   set(CMAKE_C_EXTENSIONS OFF)
 endif()
 
-add_library(ZCAN_Gluon STATIC src/msg.c src/net.c)
+add_library(
+  ZCAN_Gluon STATIC
+  src/zcan_msg.c
+  src/zcan_sys.c
+  src/zcan_acc.c
+  src/zcan_veh.c
+  src/zcan_train.c
+  src/zcan_tse.c
+  src/zcan_data.c
+  src/zcan_info.c
+  src/zcan_net.c
+  src/zcan_rcs.c
+  src/zcan_panel.c
+  src/zcan_file.c
+  src/zcan_ftrans.c)
 add_library(ZCAN::Gluon ALIAS ZCAN_Gluon)
 
 target_include_directories(ZCAN_Gluon PUBLIC include)

@@ -7,7 +7,7 @@
 
 #include <stdio.h>
 #include <string.h>
-#include "zcan/zcan.h"
+#include "zcan.h"
 
 static int fails;
 
@@ -108,11 +108,70 @@ static void test_put_overflow(void) {
   CHECK(m.data[7] == 0);
 }
 
+// Reader traces: full frame reads all fields, a short frame fails at the first
+// field that does not fit and every read after it fails too
+static void test_reader(void) {
+  zcan_msg m = {ZCAN_GRP_NETWORK,
+                0,
+                Z_EVT,
+                0,
+                8,
+                {0x78, 0x56, 0x34, 0x12, 0x00, 0x02, 0x03, 0x00}};
+  zcan_reader r = zcan_reader_init(&m);
+  CHECK(zcan_read_u32(&r) == 0x12345678u);
+  CHECK(zcan_read_u16(&r) == 0x0200u);
+  CHECK(zcan_read_u8(&r) == 0x03u);
+  CHECK(zcan_read_u8(&r) == 0x00u);
+  CHECK(r.ok && r.pos == 8);
+
+  // Same bytes, len 5: data[5..7] are stale and must never be returned
+  m.len = 5;
+  r = zcan_reader_init(&m);
+  CHECK(zcan_read_u32(&r) == 0x12345678u);
+  CHECK(zcan_read_u16(&r) == 0);
+  CHECK(!r.ok && r.pos == 4);
+  CHECK(zcan_read_u8(&r) == 0); // would fit, but ok is already false
+  CHECK(!r.ok && r.pos == 4);
+}
+
+// Ping [0x0A.0x00] against bytes worked out by hand from spec 4.41
+static void test_net_ping(void) {
+  zcan_msg m;
+  zcan_net_ping_evt const evt = {0x12345678u, 0x0200u, 0x0003u};
+  zcan_net_ping_evt_build(&m, 0xD123u, &evt);
+  uint8_t const wire[8] = {0x78, 0x56, 0x34, 0x12, 0x00, 0x02, 0x03, 0x00};
+  CHECK(m.group == ZCAN_GRP_NETWORK && m.cmd == ZCAN_NET_PING &&
+        m.mode == Z_EVT && m.nid == 0xD123u);
+  CHECK(m.len == 8);
+  CHECK(memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_net_ping_evt e = {0, 0, 0};
+  CHECK(zcan_net_ping_evt_parse(&m, &e));
+  CHECK(e.master_uid == 0x12345678u && e.type == 0x0200u &&
+        e.session == 0x0003u);
+
+  m.len = 7; // one byte short
+  CHECK(!zcan_net_ping_evt_parse(&m, &e));
+  m.len = 8;
+  m.mode = Z_REQ; // REQ has a different layout
+  CHECK(!zcan_net_ping_evt_parse(&m, &e));
+
+  zcan_net_ping_req const req = {0xC0C2u};
+  zcan_net_ping_req_build(&m, 0xD123u, &req);
+  CHECK(m.mode == Z_REQ && m.len == 2 && m.data[0] == 0xC2 &&
+        m.data[1] == 0xC0);
+  zcan_net_ping_req q = {0};
+  CHECK(zcan_net_ping_req_parse(&m, &q) && q.nid == 0xC0C2u);
+  CHECK(!zcan_net_ping_evt_parse(&m, &e)); // REQ is not an EVT
+}
+
 int main(void) {
   test_pack_mixed_widths();
   test_id_pack();
   test_id_unpack();
   test_put();
   test_put_overflow();
+  test_reader();
+  test_net_ping();
   return fails != 0;
 }
