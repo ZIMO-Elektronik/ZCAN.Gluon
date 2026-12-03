@@ -165,6 +165,102 @@ static void test_net_ping(void) {
   CHECK(!zcan_net_ping_evt_parse(&m, &e)); // REQ is not an EVT
 }
 
+// System group [0x00] against bytes worked out by hand from spec 4.41
+static void test_sys_state(void) {
+  zcan_msg m;
+  zcan_sys_state const cmd = {0xD123u, 0x81u, ZCAN_SYS_POWER_OFF};
+  zcan_sys_state_build(&m, 0xC0C2u, Z_CMD, &cmd);
+  uint8_t const wire[4] = {0x23, 0xD1, 0x81, 0x04};
+  CHECK(m.group == ZCAN_GRP_SYSTEM && m.cmd == ZCAN_SYS_STATE &&
+        m.mode == Z_CMD && m.nid == 0xC0C2u);
+  CHECK(m.len == 4 && memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_sys_state s = {0, 0, 0};
+  CHECK(zcan_sys_state_parse(&m, &s));
+  CHECK(s.nid == 0xD123u && s.pin == 0x81u && s.mode == ZCAN_SYS_POWER_OFF);
+  m.len = 3; // CMD without mode byte
+  CHECK(!zcan_sys_state_parse(&m, &s));
+
+  // REQ has no mode byte: DLC 3, and parse must not read the stale DB4
+  zcan_sys_state_build(&m, 0xC0C2u, Z_REQ, &cmd);
+  CHECK(m.mode == Z_REQ && m.len == 3 && memcmp(m.data, wire, 3) == 0);
+  m.data[3] = 0x04u;
+  CHECK(zcan_sys_state_parse(&m, &s) && s.pin == 0x81u && s.mode == 0);
+
+  m.cmd = ZCAN_SYS_RESET;
+  CHECK(!zcan_sys_state_parse(&m, &s));
+}
+
+static void test_sys_reset(void) {
+  zcan_msg m;
+  zcan_sys_reset const rst = {0xD123u, ZCAN_SYS_RESET_STEIN};
+  zcan_sys_reset_build(&m, 0xD123u, Z_ACK, &rst);
+  uint8_t const wire[4] = {0x23, 0xD1, 0x00, 0x09};
+  CHECK(m.group == ZCAN_GRP_SYSTEM && m.cmd == ZCAN_SYS_RESET &&
+        m.mode == Z_ACK);
+  CHECK(m.len == 4 && memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_sys_reset r = {0, 0};
+  CHECK(zcan_sys_reset_parse(&m, &r));
+  CHECK(r.nid == 0xD123u && r.code == ZCAN_SYS_RESET_STEIN);
+  m.len = 3;
+  CHECK(!zcan_sys_reset_parse(&m, &r));
+}
+
+static void test_sys_error(void) {
+  zcan_msg m;
+  zcan_sys_error const err = {0xD123u, 0x0102u, 0x0304u};
+  zcan_sys_error_build(&m, 0xD123u, Z_EVT, &err);
+  uint8_t const wire[6] = {0x23, 0xD1, 0x02, 0x01, 0x04, 0x03};
+  CHECK(m.group == ZCAN_GRP_SYSTEM && m.cmd == ZCAN_SYS_ERROR &&
+        m.mode == Z_EVT);
+  CHECK(m.len == 6 && memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_sys_error e = {0, 0, 0};
+  CHECK(zcan_sys_error_parse(&m, &e));
+  CHECK(e.nid == 0xD123u && e.pin == 0x0102u && e.code == 0x0304u);
+  m.len = 5;
+  CHECK(!zcan_sys_error_parse(&m, &e));
+  m.len = 6;
+  m.group = ZCAN_GRP_NETWORK;
+  CHECK(!zcan_sys_error_parse(&m, &e));
+}
+
+// CMD asks with DLC 2, EVT answers with DLC 3, plus extra bytes allowed
+static void test_sys_power_source(void) {
+  zcan_msg m;
+  zcan_sys_power_source const src = {0xC0C2u, ZCAN_SYS_SOURCE_LOW_BATTERY};
+  zcan_sys_power_source_build(&m, 0xD123u, Z_CMD, &src);
+  CHECK(m.cmd == ZCAN_SYS_POWER_SOURCE && m.mode == Z_CMD && m.len == 2 &&
+        m.data[0] == 0xC2 && m.data[1] == 0xC0);
+  zcan_sys_power_source p = {0, 0xFFu};
+  CHECK(zcan_sys_power_source_parse(&m, &p) && p.nid == 0xC0C2u && p.mode == 0);
+
+  zcan_sys_power_source_build(&m, 0xC0C2u, Z_EVT, &src);
+  uint8_t const wire[3] = {0xC2, 0xC0, 0x31};
+  CHECK(m.len == 3 && memcmp(m.data, wire, sizeof wire) == 0);
+  m.len = 5; // extra bytes in an EVT are allowed and ignored
+  CHECK(zcan_sys_power_source_parse(&m, &p) &&
+        p.mode == ZCAN_SYS_SOURCE_LOW_BATTERY);
+  m.len = 2;
+  CHECK(!zcan_sys_power_source_parse(&m, &p));
+}
+
+static void test_sys_tse_error(void) {
+  zcan_msg m;
+  zcan_sys_tse_error const err = {0xD123u, 0x05u, 0x81u};
+  zcan_sys_tse_error_build(&m, 0xD123u, Z_EVT, &err);
+  uint8_t const wire[4] = {0x23, 0xD1, 0x05, 0x81};
+  CHECK(m.cmd == ZCAN_SYS_TSE_ERROR && m.mode == Z_EVT);
+  CHECK(m.len == 4 && memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_sys_tse_error e = {0, 0, 0};
+  CHECK(zcan_sys_tse_error_parse(&m, &e));
+  CHECK(e.nid == 0xD123u && e.code == 0x05u && e.pin == 0x81u);
+  m.len = 3;
+  CHECK(!zcan_sys_tse_error_parse(&m, &e));
+}
+
 int main(void) {
   test_pack_mixed_widths();
   test_id_pack();
@@ -173,5 +269,10 @@ int main(void) {
   test_put_overflow();
   test_reader();
   test_net_ping();
+  test_sys_state();
+  test_sys_reset();
+  test_sys_error();
+  test_sys_power_source();
+  test_sys_tse_error();
   return fails != 0;
 }
