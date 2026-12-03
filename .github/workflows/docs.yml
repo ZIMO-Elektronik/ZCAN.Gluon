@@ -17,13 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - uses: actions/checkout@v6
       - run: sudo apt-get update && sudo apt-get install -y doxygen
@@ -39,6 +34,15 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: build/docs/html
+
+  # separate job: the artifact is only listed reliably once the upload job has finished
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
