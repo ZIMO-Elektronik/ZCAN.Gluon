@@ -13,8 +13,9 @@ static int fails;
 
 // Not assert(): must still fail in builds with NDEBUG
 #define CHECK(x)                                                               \
-  ((x) ? (void)0                                                               \
-       : (void)(fails++, printf("%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #x)))
+  ((x)                                                                         \
+     ? (void)0                                                                 \
+     : (void)(fails++, printf("%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #x)))
 
 // Compare against literal wire bytes, not a pack/unpack roundtrip: a
 // symmetric endianness mistake survives a roundtrip. All bytes distinct so
@@ -33,7 +34,38 @@ static void test_pack_mixed_widths(void) {
   CHECK(zcan_get_u32(wire + 2) == 0x33445566u);
 }
 
+// Expected IDs worked out by hand from the spec bit layout
+static void test_id_pack(void) {
+  zcan_msg m = {ZCAN_GRP_NETWORK, 0x06u, Z_CMD, 0xC0C2u, 0, {0}};
+  CHECK(zcan_id_pack(&m) == 0x1A19C0C2u);
+
+  // All fields at max: catches a wrong shift or width at every boundary
+  zcan_msg max = {ZCAN_GRP_FILE_TRANSFER, 0x3Fu, Z_ACK, 0xFFFFu, 0, {0}};
+  CHECK(zcan_id_pack(&max) == 0x1FFFFFFFu);
+
+  // Oversized cmd must not spill into group (0x7F << 18 would set bit 24)
+  zcan_msg big = {ZCAN_GRP_NETWORK, 0x7Fu, Z_REQ, 0, 0, {0}};
+  CHECK(zcan_id_pack(&big) == 0x1AFC0000u);
+}
+
+static void test_id_unpack(void) {
+  zcan_msg m = {ZCAN_GRP_SYSTEM, 0, Z_REQ, 0, 0, {0}};
+  zcan_id_unpack(&m, 0x1A19C0C2u);
+  CHECK(m.group == ZCAN_GRP_NETWORK);
+  CHECK(m.cmd == 0x06u);
+  CHECK(m.mode == Z_CMD);
+  CHECK(m.nid == 0xC0C2u);
+
+  zcan_id_unpack(&m, 0x1FFFFFFFu);
+  CHECK(m.group == ZCAN_GRP_FILE_TRANSFER);
+  CHECK(m.cmd == 0x3Fu);
+  CHECK(m.mode == Z_ACK);
+  CHECK(m.nid == 0xFFFFu);
+}
+
 int main(void) {
   test_pack_mixed_widths();
+  test_id_pack();
+  test_id_unpack();
   return fails != 0;
 }

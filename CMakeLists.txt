@@ -1,5 +1,17 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
+# ZIMO CMake utilities, only for the library's own build: consumers must not
+# need the internal server. Before project() because PROJECT_IS_TOP_LEVEL is
+# not set yet, hence the directory check
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  include(FetchContent)
+  FetchContent_Declare(
+    CMakeModules
+    GIT_REPOSITORY "https://gitea.zimo.at:3000/ZIMO/CMakeModules.git"
+    GIT_TAG v0.14.0)
+  FetchContent_MakeAvailable(CMakeModules)
+endif()
+
 project(
   ZCAN_Gluon
   VERSION 0.1.0
@@ -22,7 +34,12 @@ target_compile_features(ZCAN_Gluon PUBLIC c_std_99)
 if(PROJECT_IS_TOP_LEVEL)
   # Strict warnings only when building the library itself, consumers keep their own flags
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(ZCAN_Gluon PRIVATE -Wall -Wextra -pedantic -Werror)
+    target_common_warnings(ZCAN_Gluon PRIVATE -Werror)
+    target_common_errors(ZCAN_Gluon PRIVATE)
+    # Host tests see the same enum sizes as the targets: arm-none-eabi and
+    # IAR default to the smallest fitting type, host GCC to int. PUBLIC so the
+    # test executable agrees with the library on struct layout
+    target_compile_options(ZCAN_Gluon PUBLIC -fshort-enums)
   endif()
   include(CTest)
   add_subdirectory(tests)
@@ -52,9 +69,6 @@ if(PROJECT_IS_TOP_LEVEL)
   endif()
 
   # cmake --build build --target ZCAN_GluonFormat
-  find_program(CLANG_FORMAT clang-format)
-  if(CLANG_FORMAT)
-    file(GLOB_RECURSE FORMAT_FILES CONFIGURE_DEPENDS include/*.h src/*.c tests/*.c)
-    add_custom_target(ZCAN_GluonFormat COMMAND ${CLANG_FORMAT} -i ${FORMAT_FILES})
-  endif()
+  file(GLOB_RECURSE FORMAT_FILES CONFIGURE_DEPENDS include/*.h src/*.c tests/*.c)
+  add_clang_format_target(ZCAN_GluonFormat OPTIONS -i FILES ${FORMAT_FILES})
 endif()
