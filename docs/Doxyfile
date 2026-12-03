@@ -1,0 +1,12 @@
+# Only the XML output is used, Sphinx renders it via Breathe
+PROJECT_NAME          = "ZCAN.Gluon"
+INPUT                 = ../include
+RECURSIVE             = YES
+FILE_PATTERNS         = *.h
+STRIP_FROM_PATH       = ../include
+OPTIMIZE_OUTPUT_FOR_C = YES
+OUTPUT_DIRECTORY      = ../build/docs/doxygen
+GENERATE_HTML         = NO
+GENERATE_LATEX        = NO
+GENERATE_XML          = YES
+QUIET                 = YES

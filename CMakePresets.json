@@ -1,0 +1,45 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "debug",
+            "displayName": "Debug",
+            "binaryDir": "${sourceDir}/build",
+            "generator": "Ninja",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "debug",
+            "displayName": "Debug",
+            "configurePreset": "debug",
+            "jobs": 16,
+            "cleanFirst": false
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "test",
+            "displayName": "Test",
+            "configurePreset": "debug",
+            "output": {
+                "shortProgress": true,
+                "outputOnFailure": true,
+                "labelSummary": true
+            },
+            "execution": {
+                "jobs": 16,
+                "timeout": 360,
+                "scheduleRandom": true
+            }
+        }
+    ]
+}
