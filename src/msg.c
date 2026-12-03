@@ -42,3 +42,30 @@ void zcan_id_unpack(zcan_msg* m, uint32_t id) {
   m->mode = (zcan_mode)(id >> 16 & 0x3u);
   m->nid = (uint16_t)id;
 }
+
+void zcan_msg_init(
+  zcan_msg* m, zcan_group group, uint8_t cmd, zcan_mode mode, uint16_t nid) {
+  zcan_msg const fresh = {group, cmd, mode, nid, 0, {0}};
+  *m = fresh;
+}
+
+// An overflowing put is a bug in the build function: write nothing rather
+// than a partial field, the per-command test then sees len and bytes differ
+
+void zcan_put_u8(zcan_msg* m, uint8_t v) {
+  if (m->len + sizeof v > sizeof m->data) return;
+  m->data[m->len] = v;
+  m->len += sizeof v;
+}
+
+void zcan_put_u16(zcan_msg* m, uint16_t v) {
+  if (m->len + sizeof v > sizeof m->data) return;
+  zcan_set_u16(m->data + m->len, v);
+  m->len += sizeof v;
+}
+
+void zcan_put_u32(zcan_msg* m, uint32_t v) {
+  if (m->len + sizeof v > sizeof m->data) return;
+  zcan_set_u32(m->data + m->len, v);
+  m->len += sizeof v;
+}

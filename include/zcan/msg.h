@@ -74,3 +74,20 @@ uint16_t zcan_get_u16(uint8_t const* p);
 
 /** Read little-endian p[0..3] */
 uint32_t zcan_get_u32(uint8_t const* p);
+
+/**
+ * Start building m: set the ID fields, len = 0, data zeroed. Then append the
+ * payload with zcan_put_u8() etc. in spec order DB1..DB8; len counts along, so
+ * the DLC always matches what was written.
+ */
+void zcan_msg_init(
+  zcan_msg* m, zcan_group group, uint8_t cmd, zcan_mode mode, uint16_t nid);
+
+/** Append v at data[len], len += 1. Writes nothing if it does not fit */
+void zcan_put_u8(zcan_msg* m, uint8_t v);
+
+/** Append v little-endian at data[len], len += 2. Nothing if it does not fit */
+void zcan_put_u16(zcan_msg* m, uint16_t v);
+
+/** Append v little-endian at data[len], len += 4. Nothing if it does not fit */
+void zcan_put_u32(zcan_msg* m, uint32_t v);
