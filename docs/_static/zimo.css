@@ -94,3 +94,8 @@ a:hover { color: #e00000; }
   border-radius: 0;
   text-decoration: none;
 }
+
+/* spec tables: raw HTML from tools/spec2md.py */
+table.zspec { border-collapse: collapse; margin-bottom: 1em; background: #fff; }
+table.zspec th, table.zspec td { border: 1px solid #9ab; padding: 2px 5px; vertical-align: top; }
+table.zspec p { margin: 0; }
