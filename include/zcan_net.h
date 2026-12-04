@@ -20,11 +20,11 @@ typedef struct {
   uint16_t nid; /**< NId or group NId, e.g. 0xD000 = all new modules */
 } zcan_net_ping_req;
 
-/** Ping [0x0A.0x00] Z_EVT: periodic presence message of every device */
+/** Ping [0x0A.0x00], DLC 8. Z_EVT periodic, Z_ACK answers Z_REQ (StEin) */
 typedef struct {
-  uint32_t master_uid;
-  uint16_t type;
-  uint16_t session;
+  uint32_t master_uid; /**< central's UID; a module's own UID */
+  uint16_t type;       /**< central's type; a module's device type */
+  uint16_t session;    /**< central's session; a module's module number */
 } zcan_net_ping_evt;
 
 /** Build a ping request from own_nid, DLC 2 */
@@ -35,12 +35,13 @@ void zcan_net_ping_req_build(zcan_msg* m,
 /** Parse a ping request; false if not one or too short */
 bool zcan_net_ping_req_parse(zcan_msg const* m, zcan_net_ping_req* p);
 
-/** Build a ping event from own_nid, DLC 8 */
+/** Build a ping event (Z_EVT) or ping answer (Z_ACK) from own_nid */
 void zcan_net_ping_evt_build(zcan_msg* m,
                              uint16_t own_nid,
+                             zcan_mode mode,
                              zcan_net_ping_evt const* p);
 
-/** Parse a ping event; false if not one or too short */
+/** Parse a Z_EVT or Z_ACK ping; mode is in m->mode. False if not one/short */
 bool zcan_net_ping_evt_parse(zcan_msg const* m, zcan_net_ping_evt* p);
 
 /** Interface Error [0x0A.0x0F] Z_ACK: answer to a frame the device rejected */

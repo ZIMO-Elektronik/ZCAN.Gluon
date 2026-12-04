@@ -138,7 +138,7 @@ static void test_reader(void) {
 static void test_net_ping(void) {
   zcan_msg m;
   zcan_net_ping_evt const evt = {0x12345678u, 0x0200u, 0x0003u};
-  zcan_net_ping_evt_build(&m, 0xD123u, &evt);
+  zcan_net_ping_evt_build(&m, 0xD123u, Z_EVT, &evt);
   uint8_t const wire[8] = {0x78, 0x56, 0x34, 0x12, 0x00, 0x02, 0x03, 0x00};
   CHECK(m.group == ZCAN_GRP_NETWORK && m.cmd == ZCAN_NET_PING &&
         m.mode == Z_EVT && m.nid == 0xD123u);
@@ -155,11 +155,27 @@ static void test_net_ping(void) {
   m.len = 8;
   m.mode = Z_REQ; // REQ has a different layout
   CHECK(!zcan_net_ping_evt_parse(&m, &e));
+  m.mode = Z_CMD; // CMD does not exist for ping
+  CHECK(!zcan_net_ping_evt_parse(&m, &e));
+
+  // Ping answer as StEin sends it (stmF4canl.c CANL_Network): own UID,
+  // device type, module number, mode ACK
+  zcan_net_ping_evt const ack = {0xCAFE0102u, 0x0011u, 0x0005u};
+  zcan_net_ping_evt_build(&m, 0xD005u, Z_ACK, &ack);
+  uint8_t const ack_wire[8] = {0x02, 0x01, 0xFE, 0xCA, 0x11, 0x00, 0x05, 0x00};
+  CHECK(m.group == ZCAN_GRP_NETWORK && m.cmd == ZCAN_NET_PING &&
+        m.mode == Z_ACK && m.nid == 0xD005u);
+  CHECK(m.len == 8);
+  CHECK(memcmp(m.data, ack_wire, sizeof ack_wire) == 0);
+  e = (zcan_net_ping_evt){0, 0, 0};
+  CHECK(zcan_net_ping_evt_parse(&m, &e));
+  CHECK(e.master_uid == 0xCAFE0102u && e.type == 0x0011u &&
+        e.session == 0x0005u);
 
   zcan_net_ping_req const req = {0xC0C2u};
   zcan_net_ping_req_build(&m, 0xD123u, &req);
-  CHECK(m.mode == Z_REQ && m.len == 2 && m.data[0] == 0xC2 &&
-        m.data[1] == 0xC0);
+  CHECK(m.mode == Z_REQ && m.nid == 0xD123u && m.len == 2 &&
+        m.data[0] == 0xC2 && m.data[1] == 0xC0);
   zcan_net_ping_req q = {0};
   CHECK(zcan_net_ping_req_parse(&m, &q) && q.nid == 0xC0C2u);
   CHECK(!zcan_net_ping_evt_parse(&m, &e)); // REQ is not an EVT
@@ -217,7 +233,7 @@ static void test_sys_reset(void) {
   zcan_sys_reset_build(&m, 0xD123u, Z_ACK, &rst);
   uint8_t const wire[4] = {0x23, 0xD1, 0x00, 0x09};
   CHECK(m.group == ZCAN_GRP_SYSTEM && m.cmd == ZCAN_SYS_RESET &&
-        m.mode == Z_ACK);
+        m.mode == Z_ACK && m.nid == 0xD123u);
   CHECK(m.len == 4 && memcmp(m.data, wire, sizeof wire) == 0);
 
   zcan_sys_reset r = {0, 0};
@@ -233,7 +249,7 @@ static void test_sys_error(void) {
   zcan_sys_error_build(&m, 0xD123u, Z_EVT, &err);
   uint8_t const wire[6] = {0x23, 0xD1, 0x02, 0x01, 0x04, 0x03};
   CHECK(m.group == ZCAN_GRP_SYSTEM && m.cmd == ZCAN_SYS_ERROR &&
-        m.mode == Z_EVT);
+        m.mode == Z_EVT && m.nid == 0xD123u);
   CHECK(m.len == 6 && memcmp(m.data, wire, sizeof wire) == 0);
 
   zcan_sys_error e = {0, 0, 0};
@@ -251,13 +267,15 @@ static void test_sys_power_source(void) {
   zcan_msg m;
   zcan_sys_power_source const src = {0xC0C2u, ZCAN_SYS_SOURCE_LOW_BATTERY};
   zcan_sys_power_source_build(&m, 0xD123u, Z_CMD, &src);
-  CHECK(m.cmd == ZCAN_SYS_POWER_SOURCE && m.mode == Z_CMD && m.len == 2 &&
-        m.data[0] == 0xC2 && m.data[1] == 0xC0);
+  CHECK(m.cmd == ZCAN_SYS_POWER_SOURCE && m.mode == Z_CMD &&
+        m.nid == 0xD123u && m.len == 2 && m.data[0] == 0xC2 &&
+        m.data[1] == 0xC0);
   zcan_sys_power_source p = {0, 0xFFu};
   CHECK(zcan_sys_power_source_parse(&m, &p) && p.nid == 0xC0C2u && p.mode == 0);
 
   zcan_sys_power_source_build(&m, 0xC0C2u, Z_EVT, &src);
   uint8_t const wire[3] = {0xC2, 0xC0, 0x31};
+  CHECK(m.nid == 0xC0C2u);
   CHECK(m.len == 3 && memcmp(m.data, wire, sizeof wire) == 0);
   m.len = 5; // extra bytes in an EVT are allowed and ignored
   CHECK(zcan_sys_power_source_parse(&m, &p) &&
@@ -271,7 +289,7 @@ static void test_sys_tse_error(void) {
   zcan_sys_tse_error const err = {0xD123u, 0x05u, 0x81u};
   zcan_sys_tse_error_build(&m, 0xD123u, Z_EVT, &err);
   uint8_t const wire[4] = {0x23, 0xD1, 0x05, 0x81};
-  CHECK(m.cmd == ZCAN_SYS_TSE_ERROR && m.mode == Z_EVT);
+  CHECK(m.cmd == ZCAN_SYS_TSE_ERROR && m.mode == Z_EVT && m.nid == 0xD123u);
   CHECK(m.len == 4 && memcmp(m.data, wire, sizeof wire) == 0);
 
   zcan_sys_tse_error e = {0, 0, 0};

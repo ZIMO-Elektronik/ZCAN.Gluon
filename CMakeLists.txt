@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
 # ZIMO CMake utilities, only for the library's own build: consumers must not
-# need the internal server. Before project() because PROJECT_IS_TOP_LEVEL is
+# fetch it. Before project() because PROJECT_IS_TOP_LEVEL is
 # not set yet, hence the directory check
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   include(FetchContent)
   FetchContent_Declare(
     CMakeModules
-    GIT_REPOSITORY "https://gitea.zimo.at:3000/ZIMO/CMakeModules.git"
+    GIT_REPOSITORY "https://github.com/ZIMO-Elektronik/CMakeModules.git"
     GIT_TAG v0.14.0)
   FetchContent_MakeAvailable(CMakeModules)
 endif()
