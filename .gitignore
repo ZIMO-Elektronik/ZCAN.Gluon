@@ -60,3 +60,6 @@ build/
 # Python venv for the docs toolchain
 .venv/
 .cache/
+
+# local scratchpad (e.g. scratch/spec2md.py, the spec .docx -> docs/spec.md converter)
+scratch/
