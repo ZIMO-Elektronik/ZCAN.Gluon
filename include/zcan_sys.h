@@ -24,9 +24,10 @@ typedef enum {
   ZCAN_SYS_POWER_ON = 1,          /**< normal operation */
   ZCAN_SYS_POWER_SSP0 = 2,        /**< collective stop, speed step 0 */
   ZCAN_SYS_POWER_SSPE = 3,        /**< emergency collective stop */
-  ZCAN_SYS_POWER_OFF = 4,         /**< off */
+  ZCAN_SYS_POWER_OFF = 4,         /**< off, as in spec; MX10 uses it on LAN only */
   ZCAN_SYS_POWER_SERVICE = 5,     /**< service mode */
-  ZCAN_SYS_POWER_OVERCURRENT = 10 /**< overcurrent */
+  ZCAN_SYS_POWER_OVERCURRENT = 10, /**< overcurrent */
+  ZCAN_SYS_POWER_OFF_CAN = 13     /**< off on CAN (MX10, Stein); not in spec */
 } zcan_sys_power;
 
 /** Reset codes of zcan_sys_reset::code */
