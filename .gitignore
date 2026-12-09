@@ -60,3 +60,5 @@ build/
 # Python venv for the docs toolchain
 .venv/
 .cache/
+
+scratch/
