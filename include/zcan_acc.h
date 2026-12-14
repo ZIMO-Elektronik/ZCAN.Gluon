@@ -17,7 +17,7 @@ typedef enum {
   ZCAN_ACC_PIN4 = 0x04,
   ZCAN_ACC_DATA = 0x05,
   ZCAN_ACC_PIN6 = 0x06,
-  ZCAN_ACC_LOCO_REQ = 0x07,
+  ZCAN_ACC_TRACK_LIMIT = 0x07,
   ZCAN_ACC_PIN8 = 0x08,
   ZCAN_ACC_MULTI_LIMIT = 0x09,
   ZCAN_ACC_SIGNAL = 0x0A,
@@ -104,14 +104,21 @@ typedef struct {
 } zcan_acc_pin6;
 
 /**
- * Accessory LocoReq [0x01.0x07], Z_REQ only: does the accessory know the
- * vehicle? Answered by Accessory Data. nid 0xD000 + pin 0xFF asks all StEin.
+ * Accessory Track Limit [0x01.0x07], spec 4.44 "Auto Speed" (4.15 defined
+ * it, 4.19 removed it, 4.41-4.43 had LocoReq here). Follows StEin where the
+ * spec differs: DB8 is HLU index * 2, spec 4.44 says bit 7 active,
+ * bits 4-5 direction, bits 0-3 HLU. Z_CMD sets a section's base HLU (type 0x10) or contact n
+ * (0x10 + n, n = 1..4, in order, after a 0x10); Z_REQ reads; both answered
+ * by Z_ACK. Z_EVT: a contact fired, input_nid = 0. RAM only in StEin.
  */
 typedef struct {
-  uint16_t nid; /**< accessory NId */
-  uint8_t pin;
-  uint16_t loco_nid;
-} zcan_acc_loco_req;
+  uint16_t nid;       /**< accessory NId; Z_EVT: sender's own NId */
+  uint8_t track;      /**< 0..7 */
+  uint8_t type;       /**< 0x10 section base, 0x11..0x14 contact 1..4 */
+  uint16_t input_nid; /**< StEin owning the input; 0 = this one */
+  uint8_t port;       /**< input pin 0..15 */
+  uint8_t hlu;        /**< HLU index * 2, even 0..14; no direction */
+} zcan_acc_track_limit;
 
 /** Accessory Pin8 [0x01.0x08]. Z_REQ DLC 4, all others DLC 8 */
 typedef struct {
@@ -226,13 +233,14 @@ void zcan_acc_pin6_build(zcan_msg* m,
 /** Parse an accessory pin6; p->value = 0 for Z_REQ. False if not one */
 bool zcan_acc_pin6_parse(zcan_msg const* m, zcan_acc_pin6* p);
 
-/** Build a loco request from own_nid, Z_REQ, DLC 6 */
-void zcan_acc_loco_req_build(zcan_msg* m,
-                             uint16_t own_nid,
-                             zcan_acc_loco_req const* p);
+/** Build a track limit; Z_REQ DLC 7 leaves out p->hlu, all others DLC 8 */
+void zcan_acc_track_limit_build(zcan_msg* m,
+                                uint16_t own_nid,
+                                zcan_mode mode,
+                                zcan_acc_track_limit const* p);
 
-/** Parse a loco request; false if not one or too short */
-bool zcan_acc_loco_req_parse(zcan_msg const* m, zcan_acc_loco_req* p);
+/** Parse a track limit; p->hlu = 0 for Z_REQ. False if not one */
+bool zcan_acc_track_limit_parse(zcan_msg const* m, zcan_acc_track_limit* p);
 
 /** Build an accessory pin8; Z_REQ leaves out p->data */
 void zcan_acc_pin8_build(zcan_msg* m,

@@ -169,24 +169,30 @@ bool zcan_acc_pin6_parse(zcan_msg const* m, zcan_acc_pin6* p) {
   return r.ok;
 }
 
-// Spec 4.43 says DLC 4, but its own table needs 6 bytes for LocoNId
-void zcan_acc_loco_req_build(zcan_msg* m,
-                             uint16_t own_nid,
-                             zcan_acc_loco_req const* p) {
-  zcan_msg_init(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_LOCO_REQ, Z_REQ, own_nid);
-  zcan_put_u16(m, p->nid);      // DB1-2
-  zcan_put_u8(m, p->pin);       // DB3
-  zcan_put_u8(m, 0);            // DB4, always 0
-  zcan_put_u16(m, p->loco_nid); // DB5-6
+// Not in spec 4.43 (it has LocoReq here); layout from StEin
+// stmF4canl_accessory.c CANL_Acc7Cmd. StEin reads DB7 (port) in a REQ too
+void zcan_acc_track_limit_build(zcan_msg* m,
+                                uint16_t own_nid,
+                                zcan_mode mode,
+                                zcan_acc_track_limit const* p) {
+  zcan_msg_init(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_TRACK_LIMIT, mode, own_nid);
+  zcan_put_u16(m, p->nid);                   // DB1-2
+  zcan_put_u8(m, p->track);                  // DB3
+  zcan_put_u8(m, p->type);                   // DB4
+  zcan_put_u16(m, p->input_nid);             // DB5-6
+  zcan_put_u8(m, p->port);                   // DB7
+  if (mode != Z_REQ) zcan_put_u8(m, p->hlu); // DB8
 }
 
-bool zcan_acc_loco_req_parse(zcan_msg const* m, zcan_acc_loco_req* p) {
-  if (!is_acc(m, ZCAN_ACC_LOCO_REQ) || m->mode != Z_REQ) return false;
+bool zcan_acc_track_limit_parse(zcan_msg const* m, zcan_acc_track_limit* p) {
+  if (!is_acc(m, ZCAN_ACC_TRACK_LIMIT)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
-  p->pin = zcan_read_u8(&r);
-  (void)zcan_read_u8(&r);
-  p->loco_nid = zcan_read_u16(&r);
+  p->track = zcan_read_u8(&r);
+  p->type = zcan_read_u8(&r);
+  p->input_nid = zcan_read_u16(&r);
+  p->port = zcan_read_u8(&r);
+  p->hlu = m->mode == Z_REQ ? 0 : zcan_read_u8(&r);
   return r.ok;
 }
 

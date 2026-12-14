@@ -423,18 +423,23 @@ static void test_acc_pin6(void) {
   CHECK(!zcan_acc_pin6_parse(&m, &p));
 }
 
-static void test_acc_loco_req(void) {
+static void test_acc_track_limit(void) {
   zcan_msg m;
-  zcan_acc_loco_req const lr = {0xD000u, 0xFFu, 0x1234u};
-  zcan_acc_loco_req_build(&m, 0xC0C2u, &lr);
-  uint8_t const wire[6] = {0x00, 0xD0, 0xFF, 0x00, 0x34, 0x12};
-  CHECK(m.cmd == ZCAN_ACC_LOCO_REQ && m.mode == Z_REQ && m.len == 6 &&
+  zcan_acc_track_limit const tl = {
+    0xD123u, 0x02u, 0x11u, 0xD045u, 0x0Fu, 0x06u};
+  zcan_acc_track_limit_build(&m, 0xC0C2u, Z_CMD, &tl);
+  uint8_t const wire[8] = {0x23, 0xD1, 0x02, 0x11, 0x45, 0xD0, 0x0F, 0x06};
+  CHECK(m.cmd == ZCAN_ACC_TRACK_LIMIT && m.len == 8 &&
         memcmp(m.data, wire, sizeof wire) == 0);
-  zcan_acc_loco_req p = {0, 0, 0};
-  CHECK(zcan_acc_loco_req_parse(&m, &p) && p.nid == 0xD000u && p.pin == 0xFFu &&
-        p.loco_nid == 0x1234u);
-  m.mode = Z_ACK;
-  CHECK(!zcan_acc_loco_req_parse(&m, &p));
+  zcan_acc_track_limit p = {0, 0, 0, 0, 0, 0};
+  CHECK(zcan_acc_track_limit_parse(&m, &p) && p.track == 0x02u &&
+        p.type == 0x11u && p.input_nid == 0xD045u && p.port == 0x0Fu &&
+        p.hlu == 0x06u);
+  m.len = 7;
+  CHECK(!zcan_acc_track_limit_parse(&m, &p));
+  zcan_acc_track_limit_build(&m, 0xC0C2u, Z_REQ, &tl);
+  CHECK(m.len == 7 && zcan_acc_track_limit_parse(&m, &p) && p.port == 0x0Fu &&
+        p.hlu == 0);
 }
 
 static void test_acc_pin8(void) {
@@ -518,7 +523,7 @@ int main(void) {
   test_acc_pin4();
   test_acc_data();
   test_acc_pin6();
-  test_acc_loco_req();
+  test_acc_track_limit();
   test_acc_pin8();
   test_acc_multi_limit();
   test_acc_signal();
