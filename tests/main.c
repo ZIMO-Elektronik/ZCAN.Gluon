@@ -369,6 +369,14 @@ static void test_acc_port(void) {
         p.states == 0x12345678u);
   zcan_acc_port_build(&m, 0xC0C2u, Z_REQ, &pt);
   CHECK(m.len == 4 && zcan_acc_port_parse(&m, &p) && p.states == 0);
+  // StEin key states: unsolicited Z_EVT (stmF4canl.c CANL_SendKeysInfo)
+  zcan_acc_port const keys = {0xD123u, 0x0002u, 0x0000A501u};
+  zcan_acc_port_build(&m, 0xD123u, Z_EVT, &keys);
+  uint8_t const kwire[8] = {0x23, 0xD1, 0x02, 0x00, 0x01, 0xA5, 0x00, 0x00};
+  CHECK(m.mode == Z_EVT && m.len == 8 &&
+        memcmp(m.data, kwire, sizeof kwire) == 0);
+  CHECK(zcan_acc_port_parse(&m, &p) && p.nid == 0xD123u && p.type == 0x0002u &&
+        p.states == 0x0000A501u);
 }
 
 static void test_acc_pin4(void) {
@@ -404,6 +412,23 @@ static void test_acc_data(void) {
   m.len = 5;
   CHECK(!zcan_acc_data_parse(&m, &d));
   zcan_acc_data_build(&m, 0xC0C2u, Z_REQ, &dt);
+  CHECK(m.len == 4 && zcan_acc_data_parse(&m, &d) && d.data == 0);
+  // vehicle counts (0x0E/0x0F): DLC 6, data bits 16..31 dropped
+  zcan_acc_data const mod_cnt = {0xD00Bu, 0x00u, 0x0Eu, 0xFFFF0012u};
+  zcan_acc_data_build(&m, 0xD00Bu, Z_ACK, &mod_cnt);
+  uint8_t const cnt_wire[6] = {0x0B, 0xD0, 0x00, 0x0E, 0x12, 0x00};
+  CHECK(m.mode == Z_ACK && m.len == 6 &&
+        memcmp(m.data, cnt_wire, sizeof cnt_wire) == 0);
+  CHECK(m.data[6] == 0 && m.data[7] == 0);
+  CHECK(zcan_acc_data_parse(&m, &d) && d.pin == 0x00u && d.type == 0x0Eu &&
+        d.data == 0x0012u);
+  zcan_acc_data const sect_cnt = {0xD00Bu, 0x03u, 0x0Fu, 0x0004u};
+  zcan_acc_data_build(&m, 0xD00Bu, Z_ACK, &sect_cnt);
+  uint8_t const sect_wire[6] = {0x0B, 0xD0, 0x03, 0x0F, 0x04, 0x00};
+  CHECK(m.len == 6 && memcmp(m.data, sect_wire, sizeof sect_wire) == 0);
+  CHECK(zcan_acc_data_parse(&m, &d) && d.pin == 0x03u && d.type == 0x0Fu &&
+        d.data == 0x0004u);
+  zcan_acc_data_build(&m, 0xD00Bu, Z_REQ, &mod_cnt); // REQ: DLC 4
   CHECK(m.len == 4 && zcan_acc_data_parse(&m, &d) && d.data == 0);
 }
 
@@ -469,7 +494,15 @@ static void test_acc_multi_limit(void) {
   CHECK(!zcan_acc_multi_limit_parse(&m, &p));
   m.mode = Z_REQ; // REQ needs only NId and track
   m.len = 3;
-  CHECK(zcan_acc_multi_limit_parse(&m, &p) && p.track == 0x02u && p.hlu == 0);
+  CHECK(zcan_acc_multi_limit_parse(&m, &p) && p.track == 0x02u && p.hlu == 0 &&
+        p.ow == 0);
+  m.len = 4; // REQ, hlu only, stale DB5
+  CHECK(zcan_acc_multi_limit_parse(&m, &p) && p.hlu == 0x06u && p.ow == 0);
+  zcan_acc_multi_limit_build(&m, 0xC0C2u, Z_REQ, &ml);
+  CHECK(m.mode == Z_REQ && m.len == 5 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  CHECK(zcan_acc_multi_limit_parse(&m, &p) && p.track == 0x02u &&
+        p.hlu == 0x06u && p.ow == 0x01u);
 }
 
 static void test_acc_signal(void) {

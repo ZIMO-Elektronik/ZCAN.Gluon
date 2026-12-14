@@ -121,19 +121,22 @@ bool zcan_acc_pin4_parse(zcan_msg const* m, zcan_acc_pin4* p) {
   return r.ok;
 }
 
+// StEin vehicle counts (0x0E module, 0x0F section): DLC 6
+// (stmF4canl_accessory.c CANL_Acc5Cmd)
 void zcan_acc_data_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
                          zcan_acc_data const* p) {
   zcan_msg_init(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_DATA, mode, own_nid);
-  zcan_put_u16(m, p->nid);                     // DB1-2
-  zcan_put_u8(m, p->pin);                      // DB3
-  zcan_put_u8(m, p->type);                     // DB4
-  if (mode != Z_REQ) zcan_put_u32(m, p->data); // DB5-8
+  zcan_put_u16(m, p->nid); // DB1-2
+  zcan_put_u8(m, p->pin);  // DB3
+  zcan_put_u8(m, p->type); // DB4
+  if (mode == Z_REQ) return;
+  if (p->type == 0x0E || p->type == 0x0F) zcan_put_u16(m, (uint16_t)p->data);
+  else zcan_put_u32(m, p->data); // DB5-8
 }
 
-// StEin answers vehicle counts with DLC 6 (stmF4canl_accessory.c
-// CANL_Acc5Cmd), so DB7-8 are optional
+// DB7-8 optional, see zcan_acc_data_build
 bool zcan_acc_data_parse(zcan_msg const* m, zcan_acc_data* p) {
   if (!is_acc(m, ZCAN_ACC_DATA)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -231,14 +234,15 @@ void zcan_acc_multi_limit_build(zcan_msg* m,
   zcan_put_u8(m, p->ow);    // DB5
 }
 
+// Z_REQ: hlu, ow optional, DLC 3/4/5
 bool zcan_acc_multi_limit_parse(zcan_msg const* m, zcan_acc_multi_limit* p) {
   if (!is_acc(m, ZCAN_ACC_MULTI_LIMIT)) return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->nid = zcan_read_u16(&r);
   p->track = zcan_read_u8(&r);
-  p->hlu = req ? 0 : zcan_read_u8(&r);
-  p->ow = req ? 0 : zcan_read_u8(&r);
+  p->hlu = req && m->len < 4 ? 0 : zcan_read_u8(&r);
+  p->ow = req && m->len < 5 ? 0 : zcan_read_u8(&r);
   return r.ok;
 }
 

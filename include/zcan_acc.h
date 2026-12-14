@@ -69,7 +69,8 @@ typedef struct {
 
 /**
  * Accessory Port [0x01.0x02]: up to 32 I/O states at once. Request only:
- * Z_REQ (DLC 4), answered by Z_ACK (DLC 8); a Z_CMD is rejected.
+ * Z_REQ (DLC 4), answered by Z_ACK (DLC 8); a Z_CMD is rejected. StEin key
+ * states: unsolicited Z_EVT (DLC 8), type = 2.
  */
 typedef struct {
   uint16_t nid;    /**< accessory NId */
@@ -85,14 +86,15 @@ typedef struct {
 } zcan_acc_pin4;
 
 /**
- * Accessory Data [0x01.0x05]. Z_REQ DLC 4, all others DLC 8. Vehicle
- * addresses come in pairs: first in data bits 0..15, second in 16..31.
+ * Accessory Data [0x01.0x05]. Z_REQ DLC 4, all others DLC 8, vehicle counts
+ * (StEin 0x0E module, 0x0F section) DLC 6. Vehicle addresses come in pairs:
+ * first in data bits 0..15, second in 16..31.
  */
 typedef struct {
   uint16_t nid; /**< accessory NId */
   uint8_t pin;
   uint8_t type;
-  uint32_t data; /**< DB5-8 */
+  uint32_t data; /**< DB5-8, vehicle counts DB5-6 */
 } zcan_acc_data;
 
 /** Accessory Pin6 [0x01.0x06]. Z_REQ DLC 4, all others DLC 6 */
@@ -147,7 +149,9 @@ typedef struct {
   uint16_t nid;    /**< accessory NId */
   uint8_t i2c;     /**< I2C address of the chip with the first lamp */
   uint8_t point;   /**< connection point of the first red lamp */
-  uint8_t code[4]; /**< aspect code, ASCII, e.g. "Hp0" zero padded */
+  uint8_t code[4]; /**< aspect code, ASCII, e.g. "Hp0"; StEin: DB8 ' ' = 0,
+                      case-insensitive; unknown aspect "    "; bytes reversed
+                      for peer NId 0xC3xx (MX3x) */
 } zcan_acc_signal;
 
 /** Accessory Time Diff [0x01.0x18], Z_EVT only, DLC 8 */
@@ -212,7 +216,10 @@ void zcan_acc_pin4_build(zcan_msg* m,
 /** Parse an accessory pin4; p->value = 0 for Z_REQ. False if not one */
 bool zcan_acc_pin4_parse(zcan_msg const* m, zcan_acc_pin4* p);
 
-/** Build an accessory data; Z_REQ leaves out p->data */
+/**
+ * Build an accessory data; Z_REQ leaves out p->data; vehicle counts (types
+ * 0x0E/0x0F) DLC 6
+ */
 void zcan_acc_data_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -257,7 +264,10 @@ void zcan_acc_multi_limit_build(zcan_msg* m,
                                 zcan_mode mode,
                                 zcan_acc_multi_limit const* p);
 
-/** Parse a track multi limit; hlu, ow = 0 for Z_REQ. False if not one */
+/**
+ * Parse a track multi limit; Z_REQ: DLC 3, 4 or 5, fields the DLC leaves out
+ * are 0; others need DLC 5. False if not one.
+ */
 bool zcan_acc_multi_limit_parse(zcan_msg const* m, zcan_acc_multi_limit* p);
 
 /** Build a signal control; Z_REQ leaves out p->code */
