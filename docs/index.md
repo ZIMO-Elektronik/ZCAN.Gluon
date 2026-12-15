@@ -8,6 +8,7 @@ Portable C99 library for the ZIMO ZCAN protocol. Hardware-, driver- and OS-indep
 ```{toctree}
 :maxdepth: 2
 
+spec
 api
 deviations
 ```
