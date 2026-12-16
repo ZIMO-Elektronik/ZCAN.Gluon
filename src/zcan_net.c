@@ -7,27 +7,42 @@
 
 #include "zcan_net.h"
 
-// Field order = spec table order DB1..DB8. Parse checks the ID itself, so a
-// caller that skipped dispatch still cannot read a foreign layout
-
-static bool is_ping(zcan_msg const* m) {
-  return m->group == ZCAN_GRP_NETWORK && m->cmd == ZCAN_NET_PING;
-}
-
+/**
+ * @brief Build a ping request message
+ *
+ * @param m
+ * @param own_nid
+ * @param p
+ */
 void zcan_net_ping_req_build(zcan_msg* m,
                              uint16_t own_nid,
                              zcan_net_ping_req const* p) {
   zcan_msg_init(m, ZCAN_GRP_NETWORK, ZCAN_NET_PING, Z_REQ, own_nid);
   zcan_put_u16(m, p->nid); // DB1-2
 }
-
+/**
+ * @brief Parse a ping request message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_net_ping_req_parse(zcan_msg const* m, zcan_net_ping_req* p) {
-  if (!is_ping(m) || m->mode != Z_REQ) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_NETWORK, ZCAN_NET_PING) || m->mode != Z_REQ)
+    return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build a ping event message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_net_ping_evt_build(zcan_msg* m,
                              uint16_t own_nid,
                              zcan_mode mode,
@@ -37,17 +52,32 @@ void zcan_net_ping_evt_build(zcan_msg* m,
   zcan_put_u16(m, p->type);       // DB5-6
   zcan_put_u16(m, p->session);    // DB7-8
 }
-
+/**
+ * @brief Parse a ping event message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_net_ping_evt_parse(zcan_msg const* m, zcan_net_ping_evt* p) {
   // EVT and ACK share the layout; REQ and CMD do not
-  if (!is_ping(m) || (m->mode != Z_EVT && m->mode != Z_ACK)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_NETWORK, ZCAN_NET_PING) ||
+      (m->mode != Z_EVT && m->mode != Z_ACK))
+    return false;
   zcan_reader r = zcan_reader_init(m);
   p->master_uid = zcan_read_u32(&r);
   p->type = zcan_read_u16(&r);
   p->session = zcan_read_u16(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build an interface error message
+ *
+ * @param m
+ * @param own_nid
+ * @param p
+ */
 void zcan_net_interface_error_build(zcan_msg* m,
                                     uint16_t own_nid,
                                     zcan_net_interface_error const* p) {
@@ -57,7 +87,14 @@ void zcan_net_interface_error_build(zcan_msg* m,
   zcan_put_u8(m, p->cmd);    // DB4
   zcan_put_u32(m, p->value); // DB5-8
 }
-
+/**
+ * @brief Parse an interface error message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_net_interface_error_parse(zcan_msg const* m,
                                     zcan_net_interface_error* p) {
   if (m->group != ZCAN_GRP_NETWORK || m->cmd != ZCAN_NET_INTERFACE_ERROR ||
@@ -73,6 +110,14 @@ bool zcan_net_interface_error_parse(zcan_msg const* m,
 
 // group is cast: it may hold unnamed values from the bus, and IAR warns on
 // mixing enum and integer types
+/**
+ * @brief Build an interface error reply message.
+ *
+ * @param m
+ * @param own_nid
+ * @param rejected
+ * @param value
+ */
 void zcan_net_interface_error_reply(zcan_msg* m,
                                     uint16_t own_nid,
                                     zcan_msg const* rejected,

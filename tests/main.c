@@ -134,6 +134,19 @@ static void test_reader(void) {
   CHECK(!r.ok && r.pos == 4);
 }
 
+static void test_msg_is(void) {
+  zcan_msg m;
+  zcan_msg_init(&m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MODE, Z_CMD, 0xC0C2u);
+  CHECK(zcan_msg_is(&m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MODE));
+  CHECK(!zcan_msg_is(&m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_STATE));
+  CHECK(!zcan_msg_is(&m, ZCAN_GRP_VEHICLE, ZCAN_VEH_MODE)); // same cmd 0x01
+
+  // File transfer: cmd and mode hold the counter, so no value may match
+  zcan_id_unpack(&m, 0x1F040000u);
+  CHECK(m.group == ZCAN_GRP_FILE_TRANSFER && m.cmd == 0x01u);
+  CHECK(!zcan_msg_is(&m, ZCAN_GRP_FILE_TRANSFER, 0x01u));
+}
+
 // Ping [0x0A.0x00] against bytes worked out by hand from spec 4.41
 static void test_net_ping(void) {
   zcan_msg m;
@@ -910,6 +923,7 @@ int main(void) {
   test_put();
   test_put_overflow();
   test_reader();
+  test_msg_is();
   test_net_ping();
   test_net_interface_error_reply();
   test_sys_state();

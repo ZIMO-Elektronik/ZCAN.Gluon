@@ -11,17 +11,6 @@
 // value fields in Z_REQ, so parse checks group and cmd and reads the rest by
 // m->mode
 /**
- * @brief Check if a message is an accessory command
- *
- * @param m
- * @param cmd
- * @return true
- * @return false
- */
-static bool is_acc(zcan_msg const* m, zcan_acc_cmd cmd) {
-  return m->group == ZCAN_GRP_ACCESSORY && m->cmd == cmd;
-}
-/**
  * @brief Build an accessory state message
  *
  * @param m
@@ -49,7 +38,7 @@ void zcan_acc_state_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_state_parse(zcan_msg const* m, zcan_acc_state* p) {
-  if (!is_acc(m, ZCAN_ACC_STATE)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_STATE)) return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->nid = zcan_read_u16(&r);
@@ -86,7 +75,9 @@ void zcan_acc_mode_build(zcan_msg* m,
  */
 bool zcan_acc_mode_parse(zcan_msg const* m, zcan_acc_mode* p) {
   bool const req = m->mode == Z_REQ;
-  if (!is_acc(m, ZCAN_ACC_MODE) || m->len != (req ? 2 : 4)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MODE) ||
+      m->len != (req ? 2 : 4))
+    return false;
   p->nid = zcan_get_u16(m->data);
   p->mode = req ? 0 : zcan_get_u16(m->data + 2);
   return true;
@@ -122,7 +113,7 @@ void zcan_acc_mode_long_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_mode_long_parse(zcan_msg const* m, zcan_acc_mode_long* p) {
-  if (!is_acc(m, ZCAN_ACC_MODE)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MODE)) return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->nid = zcan_read_u16(&r);
@@ -158,7 +149,7 @@ void zcan_acc_port_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_port_parse(zcan_msg const* m, zcan_acc_port* p) {
-  if (!is_acc(m, ZCAN_ACC_PORT)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_PORT)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->type = zcan_read_u16(&r);
@@ -193,7 +184,7 @@ void zcan_acc_pin4_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_pin4_parse(zcan_msg const* m, zcan_acc_pin4* p) {
-  if (!is_acc(m, ZCAN_ACC_PIN4)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_PIN4)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->pin = zcan_read_u8(&r);
@@ -234,7 +225,7 @@ void zcan_acc_data_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_data_parse(zcan_msg const* m, zcan_acc_data* p) {
-  if (!is_acc(m, ZCAN_ACC_DATA)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_DATA)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->pin = zcan_read_u8(&r);
@@ -273,7 +264,7 @@ void zcan_acc_pin6_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_pin6_parse(zcan_msg const* m, zcan_acc_pin6* p) {
-  if (!is_acc(m, ZCAN_ACC_PIN6)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_PIN6)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->pin = zcan_read_u8(&r);
@@ -312,7 +303,7 @@ void zcan_acc_track_limit_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_track_limit_parse(zcan_msg const* m, zcan_acc_track_limit* p) {
-  if (!is_acc(m, ZCAN_ACC_TRACK_LIMIT)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_TRACK_LIMIT)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->track = zcan_read_u8(&r);
@@ -349,7 +340,7 @@ void zcan_acc_pin8_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_pin8_parse(zcan_msg const* m, zcan_acc_pin8* p) {
-  if (!is_acc(m, ZCAN_ACC_PIN8)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_PIN8)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->pin = zcan_read_u8(&r);
@@ -386,7 +377,7 @@ void zcan_acc_multi_limit_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_multi_limit_parse(zcan_msg const* m, zcan_acc_multi_limit* p) {
-  if (!is_acc(m, ZCAN_ACC_MULTI_LIMIT)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MULTI_LIMIT)) return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->nid = zcan_read_u16(&r);
@@ -423,7 +414,7 @@ void zcan_acc_signal_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_signal_parse(zcan_msg const* m, zcan_acc_signal* p) {
-  if (!is_acc(m, ZCAN_ACC_SIGNAL)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_SIGNAL)) return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->nid = zcan_read_u16(&r);
@@ -456,7 +447,9 @@ void zcan_acc_time_diff_build(zcan_msg* m,
  * @return false
  */
 bool zcan_acc_time_diff_parse(zcan_msg const* m, zcan_acc_time_diff* p) {
-  if (!is_acc(m, ZCAN_ACC_TIME_DIFF) || m->mode != Z_EVT) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_TIME_DIFF) ||
+      m->mode != Z_EVT)
+    return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->loco_nid = zcan_read_u16(&r);

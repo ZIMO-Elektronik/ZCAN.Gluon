@@ -8,9 +8,6 @@
 
 #include "zcan_train.h"
 
-static bool is_train(zcan_msg const* m, zcan_train_cmd cmd) {
-  return m->group == ZCAN_GRP_TRAIN_CONTROL && m->cmd == cmd;
-}
 /**
  * @brief Build a train part list message
  *
@@ -44,7 +41,8 @@ void zcan_train_part_list_build(zcan_msg* m,
  * @return false
  */
 bool zcan_train_part_list_parse(zcan_msg const* m, zcan_train_part_list* p) {
-  if (!is_train(m, ZCAN_TRAIN_PART_LIST)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_TRAIN_CONTROL, ZCAN_TRAIN_PART_LIST))
+    return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->train_nid = zcan_read_u16(&r);
@@ -83,7 +81,8 @@ void zcan_train_part_find_build(zcan_msg* m,
  * @return false
  */
 bool zcan_train_part_find_parse(zcan_msg const* m, zcan_train_part_find* p) {
-  if (!is_train(m, ZCAN_TRAIN_PART_FIND)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_TRAIN_CONTROL, ZCAN_TRAIN_PART_FIND))
+    return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->nid = zcan_read_u16(&r);
@@ -124,7 +123,8 @@ void zcan_train_owner_set_build(zcan_msg* m,
  * @return false
  */
 bool zcan_train_owner_set_parse(zcan_msg const* m, zcan_train_owner* p) {
-  if (!is_train(m, ZCAN_TRAIN_OWNER_SET)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_TRAIN_CONTROL, ZCAN_TRAIN_OWNER_SET))
+    return false;
   zcan_reader r = zcan_reader_init(m);
   p->train_nid = zcan_read_u16(&r);
   p->owner_nid = zcan_read_u16(&r);
@@ -158,7 +158,8 @@ void zcan_train_owner_del_build(zcan_msg* m,
  * @return false
  */
 bool zcan_train_owner_del_parse(zcan_msg const* m, uint16_t* owner_nid) {
-  if (!is_train(m, ZCAN_TRAIN_OWNER_DEL)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_TRAIN_CONTROL, ZCAN_TRAIN_OWNER_DEL))
+    return false;
   zcan_reader r = zcan_reader_init(m);
   *owner_nid = zcan_read_u16(&r);
   return r.ok;
@@ -197,7 +198,7 @@ static void part_build(zcan_msg* m,
  */
 static bool
 part_parse(zcan_msg const* m, zcan_train_cmd cmd, zcan_train_part* p) {
-  if (!is_train(m, cmd)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_TRAIN_CONTROL, cmd)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->train_nid = zcan_read_u16(&r);
   p->nid = zcan_read_u16(&r);
@@ -289,7 +290,8 @@ void zcan_train_part_data_build(zcan_msg* m,
  * @return false
  */
 bool zcan_train_part_data_parse(zcan_msg const* m, zcan_train_part_data* p) {
-  if (!is_train(m, ZCAN_TRAIN_PART_DATA)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_TRAIN_CONTROL, ZCAN_TRAIN_PART_DATA))
+    return false;
   zcan_reader r = zcan_reader_init(m);
   bool const req = m->mode == Z_REQ;
   p->train_nid = zcan_read_u16(&r);
