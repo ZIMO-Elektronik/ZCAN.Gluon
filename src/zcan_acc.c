@@ -10,11 +10,25 @@
 // Field order = spec 4.43 table order DB1..DB8. Most commands drop their
 // value fields in Z_REQ, so parse checks group and cmd and reads the rest by
 // m->mode
-
+/**
+ * @brief Check if a message is an accessory command
+ *
+ * @param m
+ * @param cmd
+ * @return true
+ * @return false
+ */
 static bool is_acc(zcan_msg const* m, zcan_acc_cmd cmd) {
   return m->group == ZCAN_GRP_ACCESSORY && m->cmd == cmd;
 }
-
+/**
+ * @brief Build an accessory state message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_state_build(zcan_msg* m,
                           uint16_t own_nid,
                           zcan_mode mode,
@@ -26,7 +40,14 @@ void zcan_acc_state_build(zcan_msg* m,
   zcan_put_u16(m, p->ctrl_nid);  // DB5-6
   zcan_put_u16(m, p->ctrl_tick); // DB7-8
 }
-
+/**
+ * @brief Parse an accessory state message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_state_parse(zcan_msg const* m, zcan_acc_state* p) {
   if (!is_acc(m, ZCAN_ACC_STATE)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -37,7 +58,14 @@ bool zcan_acc_state_parse(zcan_msg const* m, zcan_acc_state* p) {
   p->ctrl_tick = req ? 0 : zcan_read_u16(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build an accessory mode message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_mode_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -47,8 +75,15 @@ void zcan_acc_mode_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u16(m, p->mode); // DB3-4
 }
 
-// Short and long form share the cmd; only the DLC tells them apart, so the
-// short form must match it exactly
+/**
+ * @brief Parse an accessory mode message. Short and long form share the cmd;
+ * only the DLC tells them apart, so the short form must match
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_mode_parse(zcan_msg const* m, zcan_acc_mode* p) {
   bool const req = m->mode == Z_REQ;
   if (!is_acc(m, ZCAN_ACC_MODE) || m->len != (req ? 2 : 4)) return false;
@@ -56,7 +91,14 @@ bool zcan_acc_mode_parse(zcan_msg const* m, zcan_acc_mode* p) {
   p->mode = req ? 0 : zcan_get_u16(m->data + 2);
   return true;
 }
-
+/**
+ * @brief Build an accessory mode long message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_mode_long_build(zcan_msg* m,
                               uint16_t own_nid,
                               zcan_mode mode,
@@ -70,7 +112,15 @@ void zcan_acc_mode_long_build(zcan_msg* m,
   zcan_put_u16(m, p->mode2); // DB7-8
 }
 
-// A short form frame (DLC 2 / 4) is too short here and fails the reader
+/**
+ * @brief Parse an accessory mode long message. short form frame is too short
+ * and fails the reader
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_mode_long_parse(zcan_msg const* m, zcan_acc_mode_long* p) {
   if (!is_acc(m, ZCAN_ACC_MODE)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -82,7 +132,14 @@ bool zcan_acc_mode_long_parse(zcan_msg const* m, zcan_acc_mode_long* p) {
   p->mode2 = req || m->len < 8 ? 0 : zcan_read_u16(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build an accessory port message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_port_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -92,7 +149,14 @@ void zcan_acc_port_build(zcan_msg* m,
   zcan_put_u16(m, p->type);                      // DB3-4
   if (mode != Z_REQ) zcan_put_u32(m, p->states); // DB5-8
 }
-
+/**
+ * @brief Parse an accessory port message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_port_parse(zcan_msg const* m, zcan_acc_port* p) {
   if (!is_acc(m, ZCAN_ACC_PORT)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -102,6 +166,14 @@ bool zcan_acc_port_parse(zcan_msg const* m, zcan_acc_port* p) {
   return r.ok;
 }
 
+/**
+ * @brief Build an accessory pin4 message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_pin4_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -112,6 +184,14 @@ void zcan_acc_pin4_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u8(m, p->value); // DB4
 }
 
+/**
+ * @brief Parse an accessory pin4 message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_pin4_parse(zcan_msg const* m, zcan_acc_pin4* p) {
   if (!is_acc(m, ZCAN_ACC_PIN4)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -123,6 +203,14 @@ bool zcan_acc_pin4_parse(zcan_msg const* m, zcan_acc_pin4* p) {
 
 // StEin vehicle counts (0x0E module, 0x0F section): DLC 6
 // (stmF4canl_accessory.c CANL_Acc5Cmd)
+/**
+ * @brief Build an accessory data message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_data_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -136,7 +224,15 @@ void zcan_acc_data_build(zcan_msg* m,
   else zcan_put_u32(m, p->data); // DB5-8
 }
 
-// DB7-8 optional, see zcan_acc_data_build
+/**
+ * @brief Parse an accessory data message. db7-8 optional, see
+ * zcan_acc_data_build
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_data_parse(zcan_msg const* m, zcan_acc_data* p) {
   if (!is_acc(m, ZCAN_ACC_DATA)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -150,7 +246,14 @@ bool zcan_acc_data_parse(zcan_msg const* m, zcan_acc_data* p) {
   }
   return r.ok;
 }
-
+/**
+ * @brief Build an accessory pin6 message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_pin6_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -161,7 +264,14 @@ void zcan_acc_pin6_build(zcan_msg* m,
   zcan_put_u8(m, p->type);                      // DB4
   if (mode != Z_REQ) zcan_put_u16(m, p->value); // DB5-6
 }
-
+/**
+ * @brief Parse an accessory pin6 message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_pin6_parse(zcan_msg const* m, zcan_acc_pin6* p) {
   if (!is_acc(m, ZCAN_ACC_PIN6)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -172,8 +282,15 @@ bool zcan_acc_pin6_parse(zcan_msg const* m, zcan_acc_pin6* p) {
   return r.ok;
 }
 
-// Not in spec 4.43 (it has LocoReq here); layout from StEin
-// stmF4canl_accessory.c CANL_Acc7Cmd. StEin reads DB7 (port) in a REQ too
+/**
+ * @brief Build an accessory track limit message. see discrepancy note about
+ * this cmd
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_track_limit_build(zcan_msg* m,
                                 uint16_t own_nid,
                                 zcan_mode mode,
@@ -186,7 +303,14 @@ void zcan_acc_track_limit_build(zcan_msg* m,
   zcan_put_u8(m, p->port);                   // DB7
   if (mode != Z_REQ) zcan_put_u8(m, p->hlu); // DB8
 }
-
+/**
+ * @brief Parse an accessory track limit message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_track_limit_parse(zcan_msg const* m, zcan_acc_track_limit* p) {
   if (!is_acc(m, ZCAN_ACC_TRACK_LIMIT)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -198,7 +322,14 @@ bool zcan_acc_track_limit_parse(zcan_msg const* m, zcan_acc_track_limit* p) {
   p->hlu = m->mode == Z_REQ ? 0 : zcan_read_u8(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build an accessory pin8 message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_pin8_build(zcan_msg* m,
                          uint16_t own_nid,
                          zcan_mode mode,
@@ -209,7 +340,14 @@ void zcan_acc_pin8_build(zcan_msg* m,
   zcan_put_u8(m, p->type);                     // DB4
   if (mode != Z_REQ) zcan_put_u32(m, p->data); // DB5-8
 }
-
+/**
+ * @brief Parse an accessory pin8 message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_pin8_parse(zcan_msg const* m, zcan_acc_pin8* p) {
   if (!is_acc(m, ZCAN_ACC_PIN8)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -220,9 +358,14 @@ bool zcan_acc_pin8_parse(zcan_msg const* m, zcan_acc_pin8* p) {
   return r.ok;
 }
 
-// Spec 4.43 lists DLC 7 / 8, but its table holds 5 bytes and StEin answers
-// with DLC 5 (stmF4canl_accessory.c CANL_Acc9Cmd). StEin range-checks DB4 even
-// in a REQ, so REQ carries DB4-5 too rather than leave them unsent
+/**
+ * @brief Build an accessory multi limit message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_multi_limit_build(zcan_msg* m,
                                 uint16_t own_nid,
                                 zcan_mode mode,
@@ -234,7 +377,14 @@ void zcan_acc_multi_limit_build(zcan_msg* m,
   zcan_put_u8(m, p->ow);    // DB5
 }
 
-// Z_REQ: hlu, ow optional, DLC 3/4/5
+/**
+ * @brief Parse an accessory multi limit message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_multi_limit_parse(zcan_msg const* m, zcan_acc_multi_limit* p) {
   if (!is_acc(m, ZCAN_ACC_MULTI_LIMIT)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -245,7 +395,14 @@ bool zcan_acc_multi_limit_parse(zcan_msg const* m, zcan_acc_multi_limit* p) {
   p->ow = req && m->len < 5 ? 0 : zcan_read_u8(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build an accessory signal message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_acc_signal_build(zcan_msg* m,
                            uint16_t own_nid,
                            zcan_mode mode,
@@ -257,7 +414,14 @@ void zcan_acc_signal_build(zcan_msg* m,
   if (mode == Z_REQ) return;
   for (int i = 0; i < 4; i++) zcan_put_u8(m, p->code[i]); // DB5-8
 }
-
+/**
+ * @brief Parse an accessory signal message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_signal_parse(zcan_msg const* m, zcan_acc_signal* p) {
   if (!is_acc(m, ZCAN_ACC_SIGNAL)) return false;
   zcan_reader r = zcan_reader_init(m);
@@ -268,7 +432,13 @@ bool zcan_acc_signal_parse(zcan_msg const* m, zcan_acc_signal* p) {
   for (int i = 0; i < 4; i++) p->code[i] = req ? 0 : zcan_read_u8(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build an accessory time diff message
+ *
+ * @param m
+ * @param own_nid
+ * @param p
+ */
 void zcan_acc_time_diff_build(zcan_msg* m,
                               uint16_t own_nid,
                               zcan_acc_time_diff const* p) {
@@ -277,7 +447,14 @@ void zcan_acc_time_diff_build(zcan_msg* m,
   zcan_put_u16(m, p->loco_nid); // DB3-4
   zcan_put_u32(m, p->time_ms);  // DB5-8
 }
-
+/**
+ * @brief
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_acc_time_diff_parse(zcan_msg const* m, zcan_acc_time_diff* p) {
   if (!is_acc(m, ZCAN_ACC_TIME_DIFF) || m->mode != Z_EVT) return false;
   zcan_reader r = zcan_reader_init(m);
