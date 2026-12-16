@@ -9,11 +9,14 @@
 
 // Field order = spec table order DB1..DB8. One layout per command across its
 // modes, so parse checks group and cmd and leaves the mode to m->mode
-
-static bool is_sys(zcan_msg const* m, zcan_sys_cmd cmd) {
-  return m->group == ZCAN_GRP_SYSTEM && m->cmd == cmd;
-}
-
+/**
+ * @brief Build a system state message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_sys_state_build(zcan_msg* m,
                           uint16_t own_nid,
                           zcan_mode mode,
@@ -23,16 +26,30 @@ void zcan_sys_state_build(zcan_msg* m,
   zcan_put_u8(m, p->pin);                     // DB3
   if (mode != Z_REQ) zcan_put_u8(m, p->mode); // DB4
 }
-
+/**
+ * @brief Parse a system state message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_sys_state_parse(zcan_msg const* m, zcan_sys_state* p) {
-  if (!is_sys(m, ZCAN_SYS_STATE)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_SYSTEM, ZCAN_SYS_STATE)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->pin = zcan_read_u8(&r);
   p->mode = m->mode == Z_REQ ? 0 : zcan_read_u8(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build a system reset message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_sys_reset_build(zcan_msg* m,
                           uint16_t own_nid,
                           zcan_mode mode,
@@ -41,15 +58,29 @@ void zcan_sys_reset_build(zcan_msg* m,
   zcan_put_u16(m, p->nid);  // DB1-2
   zcan_put_u16(m, p->code); // DB3-4
 }
-
+/**
+ * @brief Parse a system reset message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_sys_reset_parse(zcan_msg const* m, zcan_sys_reset* p) {
-  if (!is_sys(m, ZCAN_SYS_RESET)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_SYSTEM, ZCAN_SYS_RESET)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->code = zcan_read_u16(&r);
   return r.ok;
 }
-
+/**
+ * @brief Build a system power source message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_sys_power_source_build(zcan_msg* m,
                                  uint16_t own_nid,
                                  zcan_mode mode,
@@ -58,15 +89,30 @@ void zcan_sys_power_source_build(zcan_msg* m,
   zcan_put_u16(m, p->nid);                    // DB1-2
   if (mode >= Z_EVT) zcan_put_u8(m, p->mode); // DB3
 }
-
+/**
+ * @brief Parse a system power source message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_sys_power_source_parse(zcan_msg const* m, zcan_sys_power_source* p) {
-  if (!is_sys(m, ZCAN_SYS_POWER_SOURCE)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_SYSTEM, ZCAN_SYS_POWER_SOURCE)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->mode = m->mode >= Z_EVT ? zcan_read_u8(&r) : 0;
   return r.ok;
 }
 
+/**
+ * @brief Build a system error message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_sys_error_build(zcan_msg* m,
                           uint16_t own_nid,
                           zcan_mode mode,
@@ -77,8 +123,16 @@ void zcan_sys_error_build(zcan_msg* m,
   zcan_put_u16(m, p->code); // DB5-6
 }
 
+/**
+ * @brief Parse a system error message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_sys_error_parse(zcan_msg const* m, zcan_sys_error* p) {
-  if (!is_sys(m, ZCAN_SYS_ERROR)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_SYSTEM, ZCAN_SYS_ERROR)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->pin = zcan_read_u16(&r);
@@ -86,6 +140,14 @@ bool zcan_sys_error_parse(zcan_msg const* m, zcan_sys_error* p) {
   return r.ok;
 }
 
+/**
+ * @brief Build a system TSE error message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_sys_tse_error_build(zcan_msg* m,
                               uint16_t own_nid,
                               zcan_mode mode,
@@ -96,8 +158,16 @@ void zcan_sys_tse_error_build(zcan_msg* m,
   zcan_put_u8(m, p->pin);  // DB4
 }
 
+/**
+ * @brief Parse a system TSE error message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
 bool zcan_sys_tse_error_parse(zcan_msg const* m, zcan_sys_tse_error* p) {
-  if (!is_sys(m, ZCAN_SYS_TSE_ERROR)) return false;
+  if (!zcan_msg_is(m, ZCAN_GRP_SYSTEM, ZCAN_SYS_TSE_ERROR)) return false;
   zcan_reader r = zcan_reader_init(m);
   p->nid = zcan_read_u16(&r);
   p->code = zcan_read_u8(&r);

@@ -134,6 +134,19 @@ static void test_reader(void) {
   CHECK(!r.ok && r.pos == 4);
 }
 
+static void test_msg_is(void) {
+  zcan_msg m;
+  zcan_msg_init(&m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MODE, Z_CMD, 0xC0C2u);
+  CHECK(zcan_msg_is(&m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_MODE));
+  CHECK(!zcan_msg_is(&m, ZCAN_GRP_ACCESSORY, ZCAN_ACC_STATE));
+  CHECK(!zcan_msg_is(&m, ZCAN_GRP_VEHICLE, ZCAN_VEH_MODE)); // same cmd 0x01
+
+  // File transfer: cmd and mode hold the counter, so no value may match
+  zcan_id_unpack(&m, 0x1F040000u);
+  CHECK(m.group == ZCAN_GRP_FILE_TRANSFER && m.cmd == 0x01u);
+  CHECK(!zcan_msg_is(&m, ZCAN_GRP_FILE_TRANSFER, 0x01u));
+}
+
 // Ping [0x0A.0x00] against bytes worked out by hand from spec 4.41
 static void test_net_ping(void) {
   zcan_msg m;
@@ -772,6 +785,137 @@ static void test_veh_state_x(void) {
   CHECK(!zcan_veh_state_x_parse(&m, &nid));
 }
 
+static void test_train_part_list(void) {
+  zcan_msg m;
+  zcan_train_part_list const rq = {0x2F03u, 0x02u, 0, 0, 0};
+  zcan_train_part_list_build(&m, 0xC0C2u, Z_REQ, &rq);
+  uint8_t const rq_wire[3] = {0x03, 0x2F, 0x02};
+  CHECK(m.group == ZCAN_GRP_TRAIN_CONTROL && m.cmd == ZCAN_TRAIN_PART_LIST &&
+        m.len == 3 && memcmp(m.data, rq_wire, sizeof rq_wire) == 0);
+  zcan_train_part_list p = {1, 1, 1, 1, 1};
+  CHECK(zcan_train_part_list_parse(&m, &p) && p.train_nid == 0x2F03u &&
+        p.idx == 2 && p.nid == 0 && p.owner_nid == 0 && p.flags == 0);
+
+  zcan_train_part_list const ack = {
+    0x2F03u, 0x02u, 0x0211u, 0xC0C2u, ZCAN_TRAIN_FLAG_DIR_INV};
+  zcan_train_part_list_build(&m, 0xC000u, Z_ACK, &ack);
+  uint8_t const wire[8] = {0x03, 0x2F, 0x11, 0x02, 0xC2, 0xC0, 0x80, 0x02};
+  CHECK(m.len == 8 && memcmp(m.data, wire, sizeof wire) == 0);
+  CHECK(zcan_train_part_list_parse(&m, &p) && p.train_nid == 0x2F03u &&
+        p.idx == 2 && p.nid == 0x0211u && p.owner_nid == 0xC0C2u &&
+        p.flags == ZCAN_TRAIN_FLAG_DIR_INV);
+  m.len = 7;
+  CHECK(!zcan_train_part_list_parse(&m, &p));
+  m.cmd = ZCAN_TRAIN_PART_FIND;
+  CHECK(!zcan_train_part_list_parse(&m, &p));
+}
+
+static void test_train_part_find(void) {
+  zcan_msg m;
+  zcan_train_part_find const rq = {0x0211u, 0, 0, 0, false, 0};
+  zcan_train_part_find_build(&m, 0xC0C2u, Z_REQ, &rq);
+  CHECK(m.cmd == ZCAN_TRAIN_PART_FIND && m.len == 2 && m.data[0] == 0x11u &&
+        m.data[1] == 0x02u);
+  zcan_train_part_find p = {1, 1, 1, 1, true, 1};
+  CHECK(zcan_train_part_find_parse(&m, &p) && p.nid == 0x0211u &&
+        p.train_nid == 0 && p.owner_num == 0 && !p.dir_inv && p.speed == 0);
+
+  // DB8 = speed 110 << 1 | dir_inv = 0xDD
+  zcan_train_part_find const ack = {
+    0x0211u, 0x2F03u, 0xC0C2u, 0x05u, true, 110u};
+  zcan_train_part_find_build(&m, 0xC000u, Z_ACK, &ack);
+  uint8_t const wire[8] = {0x11, 0x02, 0x03, 0x2F, 0xC2, 0xC0, 0x05, 0xDD};
+  CHECK(m.len == 8 && memcmp(m.data, wire, sizeof wire) == 0);
+  CHECK(zcan_train_part_find_parse(&m, &p) && p.nid == 0x0211u &&
+        p.train_nid == 0x2F03u && p.owner_nid == 0xC0C2u && p.owner_num == 5 &&
+        p.dir_inv && p.speed == 110);
+
+  // Decoder in no train
+  uint8_t const none[8] = {0x11, 0x02, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  memcpy(m.data, none, sizeof none);
+  CHECK(zcan_train_part_find_parse(&m, &p) && p.train_nid == ZCAN_TRAIN_NONE &&
+        p.owner_nid == ZCAN_TRAIN_NONE);
+  m.len = 7;
+  CHECK(!zcan_train_part_find_parse(&m, &p));
+}
+
+static void test_train_owner_set(void) {
+  zcan_msg m;
+  zcan_train_owner const o = {0x2F03u, 0xC0C2u, 0x0005u, ZCAN_TRAIN_OWNER_DONE};
+  zcan_train_owner_set_build(&m, 0xC0C2u, Z_CMD, &o);
+  uint8_t const wire[8] = {0x03, 0x2F, 0xC2, 0xC0, 0x05, 0x00, 0x02, 0x00};
+  CHECK(m.cmd == ZCAN_TRAIN_OWNER_SET && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_train_owner p = {0, 0, 0, 0};
+  CHECK(zcan_train_owner_set_parse(&m, &p) && p.train_nid == 0x2F03u &&
+        p.owner_nid == 0xC0C2u && p.owner_num == 5 &&
+        p.flag == ZCAN_TRAIN_OWNER_DONE);
+  m.len = 6;
+  CHECK(!zcan_train_owner_set_parse(&m, &p));
+}
+
+static void test_train_owner_del(void) {
+  zcan_msg m;
+  zcan_train_owner_del_build(&m, 0xC0C2u, Z_CMD, 0xC0C2u);
+  CHECK(m.cmd == ZCAN_TRAIN_OWNER_DEL && m.mode == Z_CMD && m.len == 2 &&
+        m.data[0] == 0xC2u && m.data[1] == 0xC0u);
+  uint16_t owner = 0;
+  CHECK(zcan_train_owner_del_parse(&m, &owner) && owner == 0xC0C2u);
+  m.len = 1;
+  CHECK(!zcan_train_owner_del_parse(&m, &owner));
+}
+
+static void test_train_part_set_del(void) {
+  zcan_msg m;
+  // New train (train_nid 0), part reversed
+  zcan_train_part const set = {
+    0, 0x0211u, 0xC0C2u, 0x05u, ZCAN_TRAIN_FLAG_DIR_INV};
+  zcan_train_part_set_build(&m, 0xC0C2u, Z_CMD, &set);
+  uint8_t const wire[8] = {0x00, 0x00, 0x11, 0x02, 0xC2, 0xC0, 0x05, 0x80};
+  CHECK(m.cmd == ZCAN_TRAIN_PART_SET && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_train_part p = {1, 1, 1, 1, 1};
+  CHECK(zcan_train_part_set_parse(&m, &p) && p.train_nid == 0 &&
+        p.nid == 0x0211u && p.owner_nid == 0xC0C2u && p.owner_num == 5 &&
+        p.state == ZCAN_TRAIN_FLAG_DIR_INV);
+  CHECK(!zcan_train_part_del_parse(&m, &p));
+  m.len = 7;
+  CHECK(!zcan_train_part_set_parse(&m, &p));
+
+  zcan_train_part const del = {0x2F03u, 0x0211u, 0xC0C2u, 0x05u, 0xFFu};
+  zcan_train_part_del_build(&m, 0xC000u, Z_ACK, &del);
+  uint8_t const del_wire[8] = {0x03, 0x2F, 0x11, 0x02, 0xC2, 0xC0, 0x05, 0xFF};
+  CHECK(m.cmd == ZCAN_TRAIN_PART_DEL && m.len == 8 &&
+        memcmp(m.data, del_wire, sizeof del_wire) == 0);
+  CHECK(zcan_train_part_del_parse(&m, &p) && p.train_nid == 0x2F03u &&
+        p.state == 0xFFu);
+  CHECK(!zcan_train_part_set_parse(&m, &p));
+}
+
+static void test_train_part_data(void) {
+  zcan_msg m;
+  zcan_train_part_data const rq = {
+    0x2F03u, 0x0211u, ZCAN_TRAIN_DATA_SPEED, 0x77u, 0x1234u};
+  zcan_train_part_data_build(&m, 0xC0C2u, Z_REQ, &rq);
+  uint8_t const rq_wire[6] = {0x03, 0x2F, 0x11, 0x02, 0x11, 0x00};
+  CHECK(m.cmd == ZCAN_TRAIN_PART_DATA && m.len == 6 &&
+        memcmp(m.data, rq_wire, sizeof rq_wire) == 0);
+  zcan_train_part_data p = {1, 1, 1, 1, 1};
+  CHECK(zcan_train_part_data_parse(&m, &p) && p.train_nid == 0x2F03u &&
+        p.nid == 0x0211u && p.type == ZCAN_TRAIN_DATA_SPEED &&
+        p.owner_num == 0 && p.value == 0);
+
+  zcan_train_part_data const owner = {
+    0x2F03u, 0x0211u, ZCAN_TRAIN_DATA_OWNER, 0x05u, 0xC0C2u};
+  zcan_train_part_data_build(&m, 0xC0C2u, Z_CMD, &owner);
+  uint8_t const wire[8] = {0x03, 0x2F, 0x11, 0x02, 0x02, 0x05, 0xC2, 0xC0};
+  CHECK(m.len == 8 && memcmp(m.data, wire, sizeof wire) == 0);
+  CHECK(zcan_train_part_data_parse(&m, &p) && p.type == ZCAN_TRAIN_DATA_OWNER &&
+        p.owner_num == 5 && p.value == 0xC0C2u);
+  m.len = 7;
+  CHECK(!zcan_train_part_data_parse(&m, &p));
+}
+
 int main(void) {
   test_pack_mixed_widths();
   test_id_pack();
@@ -779,6 +923,7 @@ int main(void) {
   test_put();
   test_put_overflow();
   test_reader();
+  test_msg_is();
   test_net_ping();
   test_net_interface_error_reply();
   test_sys_state();
@@ -809,5 +954,11 @@ int main(void) {
   test_veh_last_ctrl();
   test_veh_delete();
   test_veh_state_x();
+  test_train_part_list();
+  test_train_part_find();
+  test_train_owner_set();
+  test_train_owner_del();
+  test_train_part_set_del();
+  test_train_part_data();
   return fails != 0;
 }

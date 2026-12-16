@@ -64,6 +64,13 @@ uint32_t zcan_id_pack(zcan_msg const* m);
  */
 void zcan_id_unpack(zcan_msg* m, uint32_t id);
 
+/**
+ * True if m is command cmd of group; the first check of every parse.
+ * Always false for ZCAN_GRP_FILE_TRANSFER: its ID holds a counter, not a cmd,
+ * so check m->group alone there.
+ */
+bool zcan_msg_is(zcan_msg const* m, zcan_group group, uint8_t cmd);
+
 /** Write v little-endian to p[0..1], independent of host byte order */
 void zcan_set_u16(uint8_t* p, uint16_t v);
 

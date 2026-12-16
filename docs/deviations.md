@@ -36,6 +36,21 @@ Frames where Gluon follows a device implementation instead of the ZCAN spec
 | [0x02.0x14] Delete | DLC 4 (fields need 8 / 6) | Z_CMD DLC 8 with check, replies DLC 6; error codes 0xFF01, 0xFF12, 0xFF13 | MX33, Arduino defines |
 | [0x02.0x20] State X | not in spec | Z_REQ DLC 2 | MX10 |
 
+## Group 0x05 Train
+
+The spec text for this group is the same in 4.42 and 4.44.
+
+| Frame | Spec | Gluon | Follows |
+|---|---|---|---|
+| [0x05.0x01] Part List reply | DLC 7 (fields need 8) | DLC 8; flags bit 7 = part reversed | MX10, MX32, MX33 |
+| [0x05.0x02] Part Find reply | DLC 6 (fields need 8); DB7-8 State u16 per "Train Status Bits": bits 15-8 owner train number, bit 7 reversed, bits 6-0 speed | DLC 8: DB7 owner_num, DB8 bit 0 reversed, bits 1-7 speed %; no train: DB3-8 0xFFFF | MX10, MX32, MX33 |
+| [0x05.0x03] Owner Change | Z_EVT and Z_ACK; flag values not given | Z_CMD and Z_ACK (parse takes any mode); flag 1 = init, 2 = done | MX10, MX32, MX33 |
+| [0x05.0x04] | Train Create (table shows Cmd 0x05) | Owner Delete: DLC 2, owner NId; deletes all trains of the owner. Create not implemented | MX10, MX32, MX33 |
+| [0x05.0x05] Part Head | Z_REQ / Z_EVT / Z_ACK | not implemented, no device uses it. Part Data type 0x01 "head" is defined, but has no handler | MX10, MX32, MX33 |
+| [0x05.0x08] Part Set | CMD DLC 4 (train, decoder), ACK DLC 6 + State u16, 0xFFFF = unknown decoder | DLC 8: + owner_nid, owner_num, state u8. CMD train 0 = new train, state bit 7 = reversed. Reply train 0xFFFF = rejected, state 0xFF = failed | MX10, MX32, MX33 |
+| [0x05.0x09] Part Data | Type u16 DB5-6; types 0x0002 owner NId, 0x0003 owner train number, 0x0010 reversed, 0x0011 speed, 0x10nn functions (not implemented) | Type u8 DB5; DB6 = 0 in Z_REQ (so DB5-6 still reads as u16 type), DB6 = owner_num for type 0x02 in other modes. Types 0x02 owner (NId + owner_num), 0x04 code, 0x10 reversed (value bit 0), 0x11 speed; no type 0x03. Reply value 0xFFFF = failed | MX10, MX32, MX33 |
+| [0x05.0x0F] Part Delete | DLC 6: CMD DB5-6 = 0, ACK DB5-6 State u16 | DLC 8, same layout as Part Set; reply state 0 = done, 0xFF = failed | MX10, MX32, MX33 |
+
 ## Group 0x0A Network
 
 | Frame | Spec | Gluon | Follows |
