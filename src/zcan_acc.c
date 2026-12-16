@@ -439,7 +439,7 @@ void zcan_acc_time_diff_build(zcan_msg* m,
   zcan_put_u32(m, p->time_ms);  // DB5-8
 }
 /**
- * @brief
+ * @brief Parse an accessory time diff message
  *
  * @param m
  * @param p

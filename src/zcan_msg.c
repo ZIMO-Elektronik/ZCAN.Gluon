@@ -51,7 +51,7 @@ uint32_t zcan_get_u32(uint8_t const* p) {
  * @brief pack 29 bit id. flag(1) group(4) cmd(6) mode(2) nid(16)
  *
  * @param m
- * @return zcan_reader
+ * @return uint32_t
  */
 uint32_t zcan_id_pack(zcan_msg const* m) {
   return 1uL << 28 |                         // flag
@@ -73,7 +73,8 @@ void zcan_id_unpack(zcan_msg* m, uint32_t id) {
   m->nid = (uint16_t)id;
 }
 /**
- * @brief Check if a message matches the specified group and command
+ * @brief Check if a message matches the specified group and command. Always
+ * false for ZCAN_GRP_FILE_TRANSFER
  *
  * @param m
  * @param group

@@ -253,7 +253,14 @@ void zcan_veh_sx_build(zcan_msg* m,
 bool zcan_veh_sx_parse(zcan_msg const* m, zcan_veh_fx* p) {
   return fx_parse(m, ZCAN_VEH_SX, p);
 }
-
+/**
+ * @brief Build a vehicle fx mode message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
 void zcan_veh_fx_mode_build(zcan_msg* m,
                             uint16_t own_nid,
                             zcan_mode mode,
@@ -280,7 +287,7 @@ bool zcan_veh_fx_mode_parse(zcan_msg const* m, zcan_veh_fx_mode* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle fx mode message
+ * @brief Build a vehicle vendor UID message
  *
  * @param m
  * @param own_nid
@@ -314,7 +321,7 @@ bool zcan_veh_vendor_uid_parse(zcan_msg const* m, zcan_veh_vendor_uid* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle vendor UID message
+ * @brief Build a vehicle active message
  *
  * @param m
  * @param own_nid
@@ -345,7 +352,7 @@ bool zcan_veh_active_parse(zcan_msg const* m, zcan_veh_active* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle active message
+ * @brief Build a vehicle recall message
  *
  * @param m
  * @param own_nid
@@ -412,7 +419,7 @@ bool zcan_veh_last_ctrl_parse(zcan_msg const* m, zcan_veh_last_ctrl* p) {
   return r.ok;
 }
 /**
- * @brief Check if a vehicle delete message is valid
+ * @brief Compute the vehicle delete check word (DB7-8): obj_nid XOR ~nid
  *
  * @param obj_nid
  * @param nid
