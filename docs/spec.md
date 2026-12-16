@@ -1,4 +1,8 @@
-# ZIMO CAN Protokoll 4.42
+# ZIMO CAN Protokoll
+
+Portable C99 library for the ZIMO ZCAN protocol. Hardware-, driver- and OS-independent.
+
+**Work in progress.** Frame layouts follows ZIMO device implementations, not ZCAN spec. Will be resolved with upcoming ZCAN version.
 
 Verbatim from the specification by Mike F. Schwarzer. Original: <a href="Zimo%20CAN%20Protokoll%204.42.pdf">PDF</a>.
 
