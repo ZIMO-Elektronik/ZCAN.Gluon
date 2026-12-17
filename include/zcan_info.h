@@ -1,6 +1,7 @@
 /**
  * @file   zcan_info.h
- * @brief  Group 0x08 Info / Config
+ * @brief  Group 0x08 Info / Config: track power, module info, module
+ *         parameters, time measurement setup
  * @author Endre Sinka
  * @date   3.12.2026
  */
@@ -8,3 +9,168 @@
 #pragma once
 
 #include "zcan_msg.h"
+
+/** Commands of group ZCAN_GRP_INFO; zcan_msg::cmd once group is known */
+typedef enum {
+  ZCAN_INFO_POWER = 0x00,
+  ZCAN_INFO_MODUL = 0x08,
+  ZCAN_INFO_CONFIG = 0x0A,
+  ZCAN_INFO_TIME_DIFF_CFG = 0x18,
+} zcan_info_cmd;
+
+/** Bits of zcan_info_power::status */
+typedef enum {
+  ZCAN_INFO_POWER_OFF = 0x0001,
+  ZCAN_INFO_POWER_MIN_U = 0x0002,     /**< undervoltage */
+  ZCAN_INFO_POWER_MAX_I = 0x0004,     /**< overcurrent */
+  ZCAN_INFO_POWER_TEMP = 0x0008,      /**< overtemperature */
+  ZCAN_INFO_POWER_MODE_MASK = 0x00F0, /**< zcan_info_power_mode << 4 */
+  ZCAN_INFO_POWER_RAILCOM = 0x0100,   /**< RailCom cutout active */
+} zcan_info_power_bits;
+
+/** Track mode, bits 4-7 of zcan_info_power::status */
+typedef enum {
+  ZCAN_INFO_POWER_RUN = 0,
+  ZCAN_INFO_POWER_SSP0 = 1,    /**< collective stop, speed step 0 */
+  ZCAN_INFO_POWER_SSPE = 2,    /**< emergency collective stop */
+  ZCAN_INFO_POWER_SERVICE = 4, /**< service mode programming */
+  ZCAN_INFO_POWER_UPDATE = 5,  /**< decoder update */
+  ZCAN_INFO_POWER_SOUND = 6,   /**< sound load */
+  ZCAN_INFO_POWER_ERROR = 8,
+  ZCAN_INFO_POWER_ERROR_SERVICE = 9,
+} zcan_info_power_mode;
+
+/**
+ * Info types of zcan_info_modul::type, with the format of
+ * zcan_info_modul::value
+ */
+typedef enum {
+  ZCAN_INFO_HW_VERSION = 1,    /**< major << 24 | minor << 16 | build */
+  ZCAN_INFO_SW_VERSION = 2,    /**< major << 24 | minor << 16 | build */
+  ZCAN_INFO_BUILD_DATE = 3,    /**< year << 16 | month << 8 | day */
+  ZCAN_INFO_BUILD_TIME = 4,    /**< hour << 24 | minute << 16 | second << 8 */
+  ZCAN_INFO_CLOCK_DATE = 5,    /**< as ZCAN_INFO_BUILD_DATE; writable */
+  ZCAN_INFO_CLOCK_TIME = 6,    /**< as ZCAN_INFO_BUILD_TIME; writable */
+  ZCAN_INFO_MODUL_NUMBER = 20, /**< logical module number */
+  ZCAN_INFO_DEVICE_TYPE = 100, /**< zcan_info_device */
+  ZCAN_INFO_CFG_SECTIONS = 0x0201, /**< active config: track sections */
+  ZCAN_INFO_CFG_POINTS = 0x0202,   /**< active config: turnouts */
+  ZCAN_INFO_CFG_SIGNALS = 0x0203,  /**< active config: signals */
+  ZCAN_INFO_ADDON1 = 0x0210,       /**< add-ons at connector 1: type << 16 |
+                                      current << 8 | count */
+  ZCAN_INFO_ADDON2 = 0x0220, /**< add-ons at connector 2, as ZCAN_INFO_ADDON1 */
+  ZCAN_INFO_ADDON1_HW_VERSION = 0x2000, /**< as ZCAN_INFO_HW_VERSION */
+  ZCAN_INFO_ADDON1_SW_VERSION = 0x2010, /**< as ZCAN_INFO_SW_VERSION */
+  ZCAN_INFO_ADDON2_HW_VERSION = 0x2800, /**< as ZCAN_INFO_HW_VERSION */
+  ZCAN_INFO_ADDON2_SW_VERSION = 0x2810, /**< as ZCAN_INFO_SW_VERSION */
+} zcan_info_type;
+
+/** Values of ZCAN_INFO_DEVICE_TYPE and of the add-on type */
+typedef enum {
+  ZCAN_INFO_DEVICE_STEIN = 0x9003,
+  ZCAN_INFO_DEVICE_STEIN_LIGHT = 0x9013,
+  ZCAN_INFO_DEVICE_SERVO_ADDON = 0x9100,
+} zcan_info_device;
+
+/** Bits of zcan_info_time_diff_cfg::mode */
+typedef enum {
+  ZCAN_INFO_TD_SECTION = 0x01,        /**< one section, occupied until free */
+  ZCAN_INFO_TD_SECTION3_MID = 0x02,   /**< 3 sections, the middle one */
+  ZCAN_INFO_TD_SECTION3_OUTER = 0x03, /**< 3 sections, 1st free .. 3rd busy */
+  ZCAN_INFO_TD_SECTION3_FRONT = 0x04, /**< 3 sections, 2nd busy .. 3rd busy */
+  ZCAN_INFO_TD_BALISE = 0x08,         /**< 2 inputs; pin3 optional section */
+  ZCAN_INFO_TD_METHOD_MASK = 0x3F,
+  ZCAN_INFO_TD_NO_ADDRESS = 0x40, /**< no loco address detection */
+  ZCAN_INFO_TD_ONE_SHOT = 0x80,   /**< deleted after one measurement */
+  ZCAN_INFO_TD_NONE = 0xFF,       /**< mode and all pins: clear / empty slot */
+} zcan_info_td_mode;
+
+/** Power Info [0x08.0x00] Z_REQ, DLC 3 */
+typedef struct {
+  uint16_t nid; /**< device asked */
+  uint8_t pin;  /**< output */
+} zcan_info_power_req;
+
+/** Power Info [0x08.0x00] reply, DLC 8 */
+typedef struct {
+  uint8_t pin;      /**< output; 1 = track 1, 2 = track 2 */
+  uint16_t status;  /**< zcan_info_power_bits */
+  uint16_t voltage; /**< track voltage, raw */
+  uint16_t current; /**< track current, raw */
+} zcan_info_power;
+
+/**
+ * Module Info [0x08.0x08]. Z_REQ DLC 4, others DLC 8; a DLC 6 form carries
+ * type and value only, the module is the sender.
+ */
+typedef struct {
+  uint16_t nid;   /**< module */
+  uint16_t type;  /**< zcan_info_type */
+  uint32_t value; /**< format per zcan_info_type */
+} zcan_info_modul;
+
+/** Module Config [0x08.0x0A]. Z_REQ DLC 6, others DLC 8 */
+typedef struct {
+  uint16_t nid; /**< module */
+  uint32_t tag; /**< parameter key, per module */
+  uint16_t value;
+} zcan_info_config;
+
+/** Time Diff Config [0x08.0x18]. Z_REQ DLC 4, others DLC 8 */
+typedef struct {
+  uint16_t nid;           /**< module that measures */
+  uint16_t time_diff_nid; /**< 0x5F00..0x5FFF */
+  uint8_t mode;           /**< zcan_info_td_mode */
+  uint8_t pin[3];         /**< section or input; 0xFF = none */
+} zcan_info_time_diff_cfg;
+
+/** Build a power info request, Z_REQ */
+void zcan_info_power_req_build(zcan_msg* m,
+                               uint16_t own_nid,
+                               zcan_info_power_req const* p);
+
+/** Parse a power info request; false if not one or short */
+bool zcan_info_power_req_parse(zcan_msg const* m, zcan_info_power_req* p);
+
+/** Build a power info reply, Z_EVT or Z_ACK */
+void zcan_info_power_build(zcan_msg* m,
+                           uint16_t own_nid,
+                           zcan_mode mode,
+                           zcan_info_power const* p);
+
+/** Parse a power info reply (any mode but Z_REQ); false if not one or short */
+bool zcan_info_power_parse(zcan_msg const* m, zcan_info_power* p);
+
+/** Build a module info; Z_REQ leaves out p->value */
+void zcan_info_modul_build(zcan_msg* m,
+                           uint16_t own_nid,
+                           zcan_mode mode,
+                           zcan_info_modul const* p);
+
+/**
+ * Parse a module info; p->value = 0 for Z_REQ. A DLC 6 form sets p->nid to
+ * the sender. False if not one or short
+ */
+bool zcan_info_modul_parse(zcan_msg const* m, zcan_info_modul* p);
+
+/** Build a module config; Z_REQ leaves out p->value */
+void zcan_info_config_build(zcan_msg* m,
+                            uint16_t own_nid,
+                            zcan_mode mode,
+                            zcan_info_config const* p);
+
+/** Parse a module config; p->value = 0 for Z_REQ. False if not one or short */
+bool zcan_info_config_parse(zcan_msg const* m, zcan_info_config* p);
+
+/** Build a time diff config; Z_REQ leaves out p->mode and p->pin */
+void zcan_info_time_diff_cfg_build(zcan_msg* m,
+                                   uint16_t own_nid,
+                                   zcan_mode mode,
+                                   zcan_info_time_diff_cfg const* p);
+
+/**
+ * Parse a time diff config; Z_REQ zeroes p->mode and p->pin. False if not one
+ * or short
+ */
+bool zcan_info_time_diff_cfg_parse(zcan_msg const* m,
+                                   zcan_info_time_diff_cfg* p);

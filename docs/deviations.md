@@ -51,8 +51,22 @@ The spec text for this group is the same in 4.42 and 4.44.
 | [0x05.0x09] Part Data | Type u16 DB5-6; types 0x0002 owner NId, 0x0003 owner train number, 0x0010 reversed, 0x0011 speed, 0x10nn functions (not implemented) | Type u8 DB5; DB6 = 0 in Z_REQ (so DB5-6 still reads as u16 type), DB6 = owner_num for type 0x02 in other modes. Types 0x02 owner (NId + owner_num), 0x04 code, 0x10 reversed (value bit 0), 0x11 speed; no type 0x03. Reply value 0xFFFF = failed | MX10, MX32, MX33 |
 | [0x05.0x0F] Part Delete | DLC 6: CMD DB5-6 = 0, ACK DB5-6 State u16 | DLC 8, same layout as Part Set; reply state 0 = done, 0xFF = failed | MX10, MX32, MX33 |
 
+## Group 0x08 Info / Config
+
+| Frame | Spec | Gluon | Follows |
+|---|---|---|---|
+| [0x08.0x00] Power Info, status | bit 3 power supply; mode 1 SSP, 2 service, 4 decoder update, 5 sound; bit 10 ZACK, 11 RailCom, 12 mfx | bit 3 overtemperature; mode 1 SSP0, 2 SSPE, 4 service, 5 update, 6 sound, 8 error, 9 error in service mode; bit 8 RailCom; no ZACK / mfx bit | MX10 (StEin sends 0) |
+| [0x08.0x00] Power Info, pin and units | pin 1 = track 1, 2 = track 2, 3.. = booster | **open**: pin raw. StEin: its own measuring channel, Z_REQ and reply. MX10 (TRACKS=2) reads the Z_REQ pin 0-based and replies index + 1. Voltage and current raw, unit open: StEin current mA, voltage overflows (mV * 1000); MX10 (TRACKS=1) raw ADC value | StEin, MX10 |
+| [0x08.0x08] Module Info, modes | Z_REQ DLC 4, Z_CMD and Z_ACK DLC 8 | also Z_EVT (type 20 when the module number changes); parse takes a DLC 6 form: type, value, module = sender | StEin, MX32, MX33 |
+| [0x08.0x08] Module Info, types | type 100: 0x9001 / 0x9002 StEin | type 100: 0x9003 StEin, 0x9013 StEin light. Add-on value: type << 16, current << 8, count | StEin |
+| [0x08.0x08] Module Info, clock time (type 6) | hour, minute, second, 0 (bytes) | same. **open**: MX33 replies `__tTime` (ms 12 bit, second << 12, minute << 18, hour << 24); MX32 and MX33 decode `__tTime`; MX10 reads a Z_CMD second at bit 10 | StEin, MX10, MX32 |
+| [0x08.0x08] Module Info, active config | 0x0201..0x0203 | same. **open**: MX33 uses 901..903 | StEin, MX10, MX32 |
+| [0x08.0x08] Module Info, unknown type | not given | **open**, not part of the layout: StEin sends Interface Error NOTIMPLEM, MX10 value 0, MX32 and MX33 value 0xFFFFFFFF | – |
+| [0x08.0x10]..[0x08.0x14] Signal config | tables show group 0x07, 0x14 shows cmd 0x13 | not implemented, no device uses them. MX10 uses 0x10 / 0x11 internally for debug | – |
+
 ## Group 0x0A Network
 
 | Frame | Spec | Gluon | Follows |
 |---|---|---|---|
 | [0x0A.0x00] Ping | Z_REQ, Z_EVT | also Z_ACK answering a Z_REQ | StEin |
+| [0x0A.0x0F] Interface Error | DB3 group, DB4 cmd | same | Spec; StEin sends DB3 cmd, DB4 group |
