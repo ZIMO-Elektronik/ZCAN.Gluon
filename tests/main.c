@@ -1088,6 +1088,38 @@ static void test_info_config(void) {
   CHECK(!zcan_info_config_parse(&m, &p));
 }
 
+static void test_info_zack(void) {
+  zcan_msg m;
+  zcan_info_zack const zk = {0x0211u, ZCAN_INFO_ZACK_LOCO, 0x0433u};
+  zcan_info_zack_build(&m, 0xC000u, Z_ACK, &zk);
+  uint8_t const wire[6] = {0x11, 0x02, 0x00, 0x02, 0x33, 0x04};
+  CHECK(m.cmd == ZCAN_INFO_ZACK && m.len == 6 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_zack p = {0, 0, 0};
+  CHECK(zcan_info_zack_parse(&m, &p) && p.nid == 0x0211u &&
+        p.type == ZCAN_INFO_ZACK_LOCO && p.value == 0x0433u);
+  m.len = 5;
+  CHECK(!zcan_info_zack_parse(&m, &p));
+}
+
+static void test_info_config_docu(void) {
+  zcan_msg m;
+  zcan_info_config_docu const dq = {0x9A01u, ZCAN_INFO_DOCU_NEXT, 0};
+  zcan_info_config_docu_build(&m, 0xC3A7u, Z_REQ, &dq);
+  uint8_t const wire[8] = {0x01, 0x9A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+  CHECK(m.cmd == ZCAN_INFO_CONFIG_DOCU && m.mode == Z_REQ && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_config_docu p = {0, 0, 0};
+  CHECK(zcan_info_config_docu_parse(&m, &p) && p.nid == 0x9A01u &&
+        p.cmd == ZCAN_INFO_DOCU_NEXT && p.tag == 0);
+  // reply with the next tag
+  uint8_t const next[8] = {0x01, 0x9A, 0x01, 0x00, 0x10, 0x20, 0x11, 0x90};
+  m = info_rx(ZCAN_INFO_CONFIG_DOCU, Z_ACK, next, 8);
+  CHECK(zcan_info_config_docu_parse(&m, &p) && p.tag == 0x90112010u);
+  m.len = 7;
+  CHECK(!zcan_info_config_docu_parse(&m, &p));
+}
+
 static void test_info_time_diff_cfg(void) {
   zcan_msg m;
   zcan_info_time_diff_cfg const td = {0x9A01u,
@@ -1168,6 +1200,8 @@ int main(void) {
   test_info_bidi();
   test_info_modul();
   test_info_config();
+  test_info_zack();
+  test_info_config_docu();
   test_info_time_diff_cfg();
   return fails != 0;
 }

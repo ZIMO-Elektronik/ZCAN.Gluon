@@ -17,8 +17,10 @@ typedef enum {
   ZCAN_INFO_TSE_STATS = 0x02,
   ZCAN_INFO_LOCO = 0x04,
   ZCAN_INFO_BIDI = 0x05,
+  ZCAN_INFO_ZACK = 0x06,
   ZCAN_INFO_MODUL = 0x08,
   ZCAN_INFO_CONFIG = 0x0A,
+  ZCAN_INFO_CONFIG_DOCU = 0x0C,
   ZCAN_INFO_TIME_DIFF_CFG = 0x18,
 } zcan_info_cmd;
 
@@ -49,19 +51,30 @@ typedef enum {
  * zcan_info_modul::value
  */
 typedef enum {
-  ZCAN_INFO_HW_VERSION = 1,     /**< major << 24 | minor << 16 | build */
-  ZCAN_INFO_SW_VERSION = 2,     /**< major << 24 | minor << 16 | build */
-  ZCAN_INFO_BUILD_DATE = 3,     /**< year << 16 | month << 8 | day */
-  ZCAN_INFO_BUILD_TIME = 4,     /**< hour << 24 | minute << 16 | second << 8 */
-  ZCAN_INFO_CLOCK_DATE = 5,     /**< as ZCAN_INFO_BUILD_DATE; writable */
-  ZCAN_INFO_CLOCK_TIME = 6,     /**< as ZCAN_INFO_BUILD_TIME; writable */
-  ZCAN_INFO_RADIO_CHANNEL = 10, /**< radio channel of the central */
-  ZCAN_INFO_RADIO_HW_VERSION = 18, /**< as ZCAN_INFO_HW_VERSION */
-  ZCAN_INFO_RADIO_SW_VERSION = 19, /**< as ZCAN_INFO_SW_VERSION */
-  ZCAN_INFO_MODUL_NUMBER = 20,     /**< logical module number */
-  ZCAN_INFO_DEVICE_TYPE = 100,     /**< zcan_info_device */
-  ZCAN_INFO_IP_ADDRESS = 128,      /**< IPv4 address, raw */
-  ZCAN_INFO_RUN_TIME = 200,        /**< seconds since power on */
+  ZCAN_INFO_HW_VERSION = 1, /**< major << 24 | minor << 16 | build */
+  ZCAN_INFO_SW_VERSION = 2, /**< major << 24 | minor << 16 | build */
+  ZCAN_INFO_BUILD_DATE = 3, /**< year << 16 | month << 8 | day */
+  ZCAN_INFO_BUILD_TIME = 4, /**< hour << 24 | minute << 16 | second << 8 */
+  ZCAN_INFO_CLOCK_DATE = 5, /**< as ZCAN_INFO_BUILD_DATE; writable */
+  ZCAN_INFO_CLOCK_TIME = 6, /**< as ZCAN_INFO_BUILD_TIME; writable */
+  ZCAN_INFO_RADIO_HW_VERSION = 8, /**< radio module, as ZCAN_INFO_HW_VERSION */
+  ZCAN_INFO_RADIO_SW_VERSION = 9, /**< radio module, as ZCAN_INFO_SW_VERSION */
+  ZCAN_INFO_RADIO_CHANNEL = 10,   /**< radio channel of the central */
+  ZCAN_INFO_RADIO_RX_COUNT = 12,  /**< radio frames received, bits 0-15 */
+  ZCAN_INFO_RADIO_TX_COUNT = 13,  /**< radio frames sent, bits 0-15 */
+  ZCAN_INFO_CENTRAL_RADIO_HW_VERSION = 18, /**< as ZCAN_INFO_HW_VERSION */
+  ZCAN_INFO_CENTRAL_RADIO_SW_VERSION = 19, /**< as ZCAN_INFO_SW_VERSION */
+  ZCAN_INFO_MODUL_NUMBER = 20,             /**< logical module number */
+  ZCAN_INFO_DEVICE_TYPE = 100,             /**< zcan_info_device */
+  ZCAN_INFO_MODUL_MODE = 101,              /**< raw */
+  ZCAN_INFO_IP_ADDRESS = 128,              /**< IPv4 address, raw */
+  ZCAN_INFO_RUN_TIME = 200,                /**< seconds since power on */
+  ZCAN_INFO_OPTIONS = 800,                 /**< module options, raw */
+  ZCAN_INFO_OPTIONS_OUT1 = 801,    /**< outputs: count of LED, switch, servo,
+                                      motor in bytes 0..3 */
+  ZCAN_INFO_OPTIONS_OUT2 = 802,    /**< track outputs, raw */
+  ZCAN_INFO_OPTIONS_INP1 = 811,    /**< inputs: count of inputs, ADC, keys in
+                                      bytes 0..2 */
   ZCAN_INFO_CFG_SECTIONS = 0x0201, /**< active config: track sections */
   ZCAN_INFO_CFG_POINTS = 0x0202,   /**< active config: turnouts */
   ZCAN_INFO_CFG_SIGNALS = 0x0203,  /**< active config: signals */
@@ -107,6 +120,18 @@ typedef enum {
 
 /** zcan_info_bidi::data in a reply that has no value */
 #define ZCAN_INFO_BIDI_FAILED 0xFFFFFFFFu
+
+/** Types of zcan_info_zack::type */
+typedef enum {
+  ZCAN_INFO_ZACK_SCAN = 0x0100,
+  ZCAN_INFO_ZACK_LOCO = 0x0200,
+} zcan_info_zack_type;
+
+/** Values of zcan_info_config_docu::cmd */
+typedef enum {
+  ZCAN_INFO_DOCU_NEXT =
+    0x0001, /**< tag that follows zcan_info_config_docu::tag */
+} zcan_info_docu_cmd;
 
 /** Bits of zcan_info_time_diff_cfg::mode */
 typedef enum {
@@ -183,6 +208,24 @@ typedef struct {
   uint32_t tag; /**< parameter key, per module */
   uint16_t value;
 } zcan_info_config;
+
+/** ZACK Info [0x08.0x06], DLC 6 */
+typedef struct {
+  uint16_t nid;  /**< vehicle NId */
+  uint16_t type; /**< zcan_info_zack_type */
+  uint16_t value;
+} zcan_info_zack;
+
+/**
+ * Module Config Docu [0x08.0x0C], DLC 8 in every mode: walks the tag list of
+ * a module. Start with tag 0; each reply carries the next tag. Tag 0,
+ * 0xFFFFFFFF or a repeated tag ends the list.
+ */
+typedef struct {
+  uint16_t nid; /**< module */
+  uint16_t cmd; /**< zcan_info_docu_cmd */
+  uint32_t tag; /**< request: previous tag; reply: next tag */
+} zcan_info_config_docu;
 
 /** Time Diff Config [0x08.0x18]. Z_REQ DLC 4, others DLC 8 */
 typedef struct {
@@ -264,6 +307,24 @@ void zcan_info_config_build(zcan_msg* m,
 
 /** Parse a module config; p->value = 0 for Z_REQ. False if not one or short */
 bool zcan_info_config_parse(zcan_msg const* m, zcan_info_config* p);
+
+/** Build a ZACK info, DLC 6 */
+void zcan_info_zack_build(zcan_msg* m,
+                          uint16_t own_nid,
+                          zcan_mode mode,
+                          zcan_info_zack const* p);
+
+/** Parse a ZACK info; false if not one or short */
+bool zcan_info_zack_parse(zcan_msg const* m, zcan_info_zack* p);
+
+/** Build a config docu, DLC 8 */
+void zcan_info_config_docu_build(zcan_msg* m,
+                                 uint16_t own_nid,
+                                 zcan_mode mode,
+                                 zcan_info_config_docu const* p);
+
+/** Parse a config docu; false if not one or short */
+bool zcan_info_config_docu_parse(zcan_msg const* m, zcan_info_config_docu* p);
 
 /** Build a time diff config; Z_REQ leaves out p->mode and p->pin */
 void zcan_info_time_diff_cfg_build(zcan_msg* m,

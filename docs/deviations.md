@@ -61,7 +61,10 @@ The spec text for this group is the same in 4.42 and 4.44.
 | [0x08.0x04] Loco Info | DLC 6; Z_ACK answers Vehicle Active | DLC 8, DB7-8 = 0; parse takes DLC 6. Sent as Z_EVT after Vehicle Active; Z_REQ not answered on CAN | MX10 |
 | [0x08.0x05] BiDi Info, request | DLC 4 (fields need 6); table shows cmd 0x04 | Z_REQ DLC 6: src_nid, nid, type | MX10 |
 | [0x08.0x05] BiDi Info, reply | DataH / DataL; level type 0x0400 | data u32; level 0x0400 + container 0..4; no value = 0xFFFFFFFF. **open**: MX32 reads DB5-6 only, so tilt / curve loses its upper half | MX10, MX33 |
-| [0x08.0x08] Module Info, types not in spec | – | 18 / 19 radio module HW / SW version, 128 IP address, 200 run time | MX10 |
+| [0x08.0x06] ZACK Info | Z_ACK DLC 6; table shows cmd 0x04 | DLC 6 in every mode; types 0x0100 scan, 0x0200 loco. No device sends it | MX33 |
+| [0x08.0x08] Module Info, types not in spec | – | 18 / 19 HW / SW version of the central's radio module, 128 IP address, 200 run time (MX10); 101 module mode, 800 options, 801 / 802 outputs, 811 inputs (MX32) | MX10, MX32 |
+| [0x08.0x08] Module Info, radio counts (types 12, 13) | bytes 1-2 master tick, bytes 3-4 count | count in bits 0-15. **open**: no sender found | MX32 |
+| [0x08.0x0C] Module Config Docu | text only, no table | DLC 8 in every mode: nid, cmd u16, tag u32; cmd 0x0001 = next tag; tag 0, 0xFFFFFFFF or a repeated tag ends the list. **open**: no device in the sources answers on CAN | MX32, MX33 |
 | [0x08.0x08] Module Info, modes | Z_REQ DLC 4, Z_CMD and Z_ACK DLC 8 | also Z_EVT (type 20 when the module number changes); parse takes a DLC 6 form: type, value, module = sender | StEin, MX32, MX33 |
 | [0x08.0x08] Module Info, types | type 100: 0x9001 / 0x9002 StEin | type 100: 0x9003 StEin, 0x9013 StEin light. Add-on value: type << 16, current << 8, count | StEin |
 | [0x08.0x08] Module Info, clock time (type 6) | hour, minute, second, 0 (bytes) | same. **open**: MX33 replies `__tTime` (ms 12 bit, second << 12, minute << 18, hour << 24); MX32 and MX33 decode `__tTime`; MX10 reads a Z_CMD second at bit 10 | StEin, MX10, MX32 |

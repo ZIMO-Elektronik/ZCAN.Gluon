@@ -302,6 +302,72 @@ bool zcan_info_config_parse(zcan_msg const* m, zcan_info_config* p) {
   return r.ok;
 }
 /**
+ * @brief Build a ZACK info message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
+void zcan_info_zack_build(zcan_msg* m,
+                          uint16_t own_nid,
+                          zcan_mode mode,
+                          zcan_info_zack const* p) {
+  zcan_msg_init(m, ZCAN_GRP_INFO, ZCAN_INFO_ZACK, mode, own_nid);
+  zcan_put_u16(m, p->nid);   // DB1-2
+  zcan_put_u16(m, p->type);  // DB3-4
+  zcan_put_u16(m, p->value); // DB5-6
+}
+/**
+ * @brief Parse a ZACK info message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
+bool zcan_info_zack_parse(zcan_msg const* m, zcan_info_zack* p) {
+  if (!zcan_msg_is(m, ZCAN_GRP_INFO, ZCAN_INFO_ZACK)) return false;
+  zcan_reader r = zcan_reader_init(m);
+  p->nid = zcan_read_u16(&r);
+  p->type = zcan_read_u16(&r);
+  p->value = zcan_read_u16(&r);
+  return r.ok;
+}
+/**
+ * @brief Build a config docu message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
+void zcan_info_config_docu_build(zcan_msg* m,
+                                 uint16_t own_nid,
+                                 zcan_mode mode,
+                                 zcan_info_config_docu const* p) {
+  zcan_msg_init(m, ZCAN_GRP_INFO, ZCAN_INFO_CONFIG_DOCU, mode, own_nid);
+  zcan_put_u16(m, p->nid); // DB1-2
+  zcan_put_u16(m, p->cmd); // DB3-4
+  zcan_put_u32(m, p->tag); // DB5-8
+}
+/**
+ * @brief Parse a config docu message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
+bool zcan_info_config_docu_parse(zcan_msg const* m, zcan_info_config_docu* p) {
+  if (!zcan_msg_is(m, ZCAN_GRP_INFO, ZCAN_INFO_CONFIG_DOCU)) return false;
+  zcan_reader r = zcan_reader_init(m);
+  p->nid = zcan_read_u16(&r);
+  p->cmd = zcan_read_u16(&r);
+  p->tag = zcan_read_u32(&r);
+  return r.ok;
+}
+/**
  * @brief Build a time diff config message
  *
  * @param m
