@@ -1,7 +1,8 @@
 /**
  * @file   zcan_info.h
- * @brief  Group 0x08 Info / Config: track power, module info, module
- *         parameters, time measurement setup
+ * @brief  Group 0x08 Info / Config: track power, track and vehicle
+ *         statistics, BiDi feedback, module info, module parameters,
+ *         time measurement setup
  * @author Endre Sinka
  * @date   3.12.2026
  */
@@ -13,6 +14,9 @@
 /** Commands of group ZCAN_GRP_INFO; zcan_msg::cmd once group is known */
 typedef enum {
   ZCAN_INFO_POWER = 0x00,
+  ZCAN_INFO_TSE_STATS = 0x02,
+  ZCAN_INFO_LOCO = 0x04,
+  ZCAN_INFO_BIDI = 0x05,
   ZCAN_INFO_MODUL = 0x08,
   ZCAN_INFO_CONFIG = 0x0A,
   ZCAN_INFO_TIME_DIFF_CFG = 0x18,
@@ -45,14 +49,19 @@ typedef enum {
  * zcan_info_modul::value
  */
 typedef enum {
-  ZCAN_INFO_HW_VERSION = 1,    /**< major << 24 | minor << 16 | build */
-  ZCAN_INFO_SW_VERSION = 2,    /**< major << 24 | minor << 16 | build */
-  ZCAN_INFO_BUILD_DATE = 3,    /**< year << 16 | month << 8 | day */
-  ZCAN_INFO_BUILD_TIME = 4,    /**< hour << 24 | minute << 16 | second << 8 */
-  ZCAN_INFO_CLOCK_DATE = 5,    /**< as ZCAN_INFO_BUILD_DATE; writable */
-  ZCAN_INFO_CLOCK_TIME = 6,    /**< as ZCAN_INFO_BUILD_TIME; writable */
-  ZCAN_INFO_MODUL_NUMBER = 20, /**< logical module number */
-  ZCAN_INFO_DEVICE_TYPE = 100, /**< zcan_info_device */
+  ZCAN_INFO_HW_VERSION = 1,     /**< major << 24 | minor << 16 | build */
+  ZCAN_INFO_SW_VERSION = 2,     /**< major << 24 | minor << 16 | build */
+  ZCAN_INFO_BUILD_DATE = 3,     /**< year << 16 | month << 8 | day */
+  ZCAN_INFO_BUILD_TIME = 4,     /**< hour << 24 | minute << 16 | second << 8 */
+  ZCAN_INFO_CLOCK_DATE = 5,     /**< as ZCAN_INFO_BUILD_DATE; writable */
+  ZCAN_INFO_CLOCK_TIME = 6,     /**< as ZCAN_INFO_BUILD_TIME; writable */
+  ZCAN_INFO_RADIO_CHANNEL = 10, /**< radio channel of the central */
+  ZCAN_INFO_RADIO_HW_VERSION = 18, /**< as ZCAN_INFO_HW_VERSION */
+  ZCAN_INFO_RADIO_SW_VERSION = 19, /**< as ZCAN_INFO_SW_VERSION */
+  ZCAN_INFO_MODUL_NUMBER = 20,     /**< logical module number */
+  ZCAN_INFO_DEVICE_TYPE = 100,     /**< zcan_info_device */
+  ZCAN_INFO_IP_ADDRESS = 128,      /**< IPv4 address, raw */
+  ZCAN_INFO_RUN_TIME = 200,        /**< seconds since power on */
   ZCAN_INFO_CFG_SECTIONS = 0x0201, /**< active config: track sections */
   ZCAN_INFO_CFG_POINTS = 0x0202,   /**< active config: turnouts */
   ZCAN_INFO_CFG_SIGNALS = 0x0203,  /**< active config: signals */
@@ -71,6 +80,33 @@ typedef enum {
   ZCAN_INFO_DEVICE_STEIN_LIGHT = 0x9013,
   ZCAN_INFO_DEVICE_SERVO_ADDON = 0x9100,
 } zcan_info_device;
+
+/** Types of zcan_info_tse_stats::type */
+typedef enum {
+  ZCAN_INFO_TSE_DCC_BIDI = 0x0000, /**< DCC packets sent, BiDi received */
+} zcan_info_tse_type;
+
+/** Types of zcan_info_bidi::type, with the format of zcan_info_bidi::data */
+typedef enum {
+  ZCAN_INFO_BIDI_SPEED = 0x0100,      /**< km/h */
+  ZCAN_INFO_BIDI_TILT_CURVE = 0x0101, /**< packed, raw */
+  ZCAN_INFO_BIDI_CV = 0x0200,
+  ZCAN_INFO_BIDI_QOS = 0x0300,       /**< quality of service */
+  ZCAN_INFO_BIDI_LEVEL = 0x0400,     /**< fill level %, + container 0..4 */
+  ZCAN_INFO_BIDI_DIRECTION = 0x0800, /**< direction byte, raw */
+  ZCAN_INFO_BIDI_TRACK_U = 0x1000,   /**< track voltage, 100 mV */
+  ZCAN_INFO_BIDI_ALARM = 0x1100,     /**< zcan_info_bidi_alarm_bits */
+} zcan_info_bidi_type;
+
+/** Bits of zcan_info_bidi::data for ZCAN_INFO_BIDI_ALARM */
+typedef enum {
+  ZCAN_INFO_BIDI_ALARM_MOTOR = 0x01,
+  ZCAN_INFO_BIDI_ALARM_OUTPUTS = 0x02,
+  ZCAN_INFO_BIDI_ALARM_TEMP = 0x04,
+} zcan_info_bidi_alarm_bits;
+
+/** zcan_info_bidi::data in a reply that has no value */
+#define ZCAN_INFO_BIDI_FAILED 0xFFFFFFFFu
 
 /** Bits of zcan_info_time_diff_cfg::mode */
 typedef enum {
@@ -98,6 +134,38 @@ typedef struct {
   uint16_t voltage; /**< track voltage, raw */
   uint16_t current; /**< track current, raw */
 } zcan_info_power;
+
+/** Track Signal Statistics [0x08.0x02], DLC 8, counts per second */
+typedef struct {
+  uint16_t nid;      /**< sender */
+  uint16_t type;     /**< zcan_info_tse_type */
+  uint16_t tx_count; /**< packets sent on the track */
+  uint16_t rx_count; /**< feedback messages received */
+} zcan_info_tse_stats;
+
+/**
+ * Loco Info [0x08.0x04]. Z_REQ DLC 2, others DLC 8; a DLC 6 form leaves out
+ * DB7-8. Totals, 16 bit wrap-around.
+ */
+typedef struct {
+  uint16_t nid;      /**< vehicle NId */
+  uint16_t tx_count; /**< track commands sent */
+  uint16_t rx_count; /**< feedback messages received */
+} zcan_info_loco;
+
+/** BiDi Info [0x08.0x05] Z_REQ, DLC 6 */
+typedef struct {
+  uint16_t src_nid; /**< device that answers */
+  uint16_t nid;     /**< vehicle or accessory NId */
+  uint16_t type;    /**< zcan_info_bidi_type */
+} zcan_info_bidi_req;
+
+/** BiDi Info [0x08.0x05] reply, DLC 8 */
+typedef struct {
+  uint16_t nid;  /**< vehicle or accessory NId */
+  uint16_t type; /**< zcan_info_bidi_type */
+  uint32_t data; /**< format per type; ZCAN_INFO_BIDI_FAILED */
+} zcan_info_bidi;
 
 /**
  * Module Info [0x08.0x08]. Z_REQ DLC 4, others DLC 8; a DLC 6 form carries
@@ -140,6 +208,41 @@ void zcan_info_power_build(zcan_msg* m,
 
 /** Parse a power info reply (any mode but Z_REQ); false if not one or short */
 bool zcan_info_power_parse(zcan_msg const* m, zcan_info_power* p);
+
+/** Build track signal statistics, Z_EVT or Z_ACK */
+void zcan_info_tse_stats_build(zcan_msg* m,
+                               uint16_t own_nid,
+                               zcan_mode mode,
+                               zcan_info_tse_stats const* p);
+
+/** Parse track signal statistics (any mode but Z_REQ); false if not one */
+bool zcan_info_tse_stats_parse(zcan_msg const* m, zcan_info_tse_stats* p);
+
+/** Build a loco info; Z_REQ leaves out the counts */
+void zcan_info_loco_build(zcan_msg* m,
+                          uint16_t own_nid,
+                          zcan_mode mode,
+                          zcan_info_loco const* p);
+
+/** Parse a loco info; Z_REQ zeroes the counts. False if not one or short */
+bool zcan_info_loco_parse(zcan_msg const* m, zcan_info_loco* p);
+
+/** Build a BiDi info request, Z_REQ */
+void zcan_info_bidi_req_build(zcan_msg* m,
+                              uint16_t own_nid,
+                              zcan_info_bidi_req const* p);
+
+/** Parse a BiDi info request; false if not one or short */
+bool zcan_info_bidi_req_parse(zcan_msg const* m, zcan_info_bidi_req* p);
+
+/** Build a BiDi info reply, Z_EVT or Z_ACK */
+void zcan_info_bidi_build(zcan_msg* m,
+                          uint16_t own_nid,
+                          zcan_mode mode,
+                          zcan_info_bidi const* p);
+
+/** Parse a BiDi info reply (any mode but Z_REQ); false if not one or short */
+bool zcan_info_bidi_parse(zcan_msg const* m, zcan_info_bidi* p);
 
 /** Build a module info; Z_REQ leaves out p->value */
 void zcan_info_modul_build(zcan_msg* m,

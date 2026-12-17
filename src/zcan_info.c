@@ -1,7 +1,8 @@
 /**
  * @file   zcan_info.c
- * @brief  Group 0x08 Info / Config: track power, module info, module
- *         parameters, time measurement setup
+ * @brief  Group 0x08 Info / Config: track power, track and vehicle
+ *         statistics, BiDi feedback, module info, module parameters,
+ *         time measurement setup
  * @author Endre Sinka
  * @date   3.12.2026
  */
@@ -74,6 +75,144 @@ bool zcan_info_power_parse(zcan_msg const* m, zcan_info_power* p) {
   p->status = zcan_read_u16(&r);
   p->voltage = zcan_read_u16(&r);
   p->current = zcan_read_u16(&r);
+  return r.ok;
+}
+/**
+ * @brief Build a track signal statistics message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
+void zcan_info_tse_stats_build(zcan_msg* m,
+                               uint16_t own_nid,
+                               zcan_mode mode,
+                               zcan_info_tse_stats const* p) {
+  zcan_msg_init(m, ZCAN_GRP_INFO, ZCAN_INFO_TSE_STATS, mode, own_nid);
+  zcan_put_u16(m, p->nid);      // DB1-2
+  zcan_put_u16(m, p->type);     // DB3-4
+  zcan_put_u16(m, p->tx_count); // DB5-6
+  zcan_put_u16(m, p->rx_count); // DB7-8
+}
+/**
+ * @brief Parse a track signal statistics message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
+bool zcan_info_tse_stats_parse(zcan_msg const* m, zcan_info_tse_stats* p) {
+  if (!zcan_msg_is(m, ZCAN_GRP_INFO, ZCAN_INFO_TSE_STATS) || m->mode == Z_REQ)
+    return false;
+  zcan_reader r = zcan_reader_init(m);
+  p->nid = zcan_read_u16(&r);
+  p->type = zcan_read_u16(&r);
+  p->tx_count = zcan_read_u16(&r);
+  p->rx_count = zcan_read_u16(&r);
+  return r.ok;
+}
+/**
+ * @brief Build a loco info message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
+void zcan_info_loco_build(zcan_msg* m,
+                          uint16_t own_nid,
+                          zcan_mode mode,
+                          zcan_info_loco const* p) {
+  zcan_msg_init(m, ZCAN_GRP_INFO, ZCAN_INFO_LOCO, mode, own_nid);
+  zcan_put_u16(m, p->nid); // DB1-2
+  if (mode == Z_REQ) return;
+  zcan_put_u16(m, p->tx_count); // DB3-4
+  zcan_put_u16(m, p->rx_count); // DB5-6
+  zcan_put_u16(m, 0);           // DB7-8
+}
+/**
+ * @brief Parse a loco info message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
+bool zcan_info_loco_parse(zcan_msg const* m, zcan_info_loco* p) {
+  if (!zcan_msg_is(m, ZCAN_GRP_INFO, ZCAN_INFO_LOCO)) return false;
+  zcan_reader r = zcan_reader_init(m);
+  bool const req = m->mode == Z_REQ;
+  p->nid = zcan_read_u16(&r);
+  p->tx_count = req ? 0 : zcan_read_u16(&r);
+  p->rx_count = req ? 0 : zcan_read_u16(&r);
+  return r.ok;
+}
+/**
+ * @brief Build a BiDi info request message
+ *
+ * @param m
+ * @param own_nid
+ * @param p
+ */
+void zcan_info_bidi_req_build(zcan_msg* m,
+                              uint16_t own_nid,
+                              zcan_info_bidi_req const* p) {
+  zcan_msg_init(m, ZCAN_GRP_INFO, ZCAN_INFO_BIDI, Z_REQ, own_nid);
+  zcan_put_u16(m, p->src_nid); // DB1-2
+  zcan_put_u16(m, p->nid);     // DB3-4
+  zcan_put_u16(m, p->type);    // DB5-6
+}
+/**
+ * @brief Parse a BiDi info request message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
+bool zcan_info_bidi_req_parse(zcan_msg const* m, zcan_info_bidi_req* p) {
+  if (!zcan_msg_is(m, ZCAN_GRP_INFO, ZCAN_INFO_BIDI) || m->mode != Z_REQ)
+    return false;
+  zcan_reader r = zcan_reader_init(m);
+  p->src_nid = zcan_read_u16(&r);
+  p->nid = zcan_read_u16(&r);
+  p->type = zcan_read_u16(&r);
+  return r.ok;
+}
+/**
+ * @brief Build a BiDi info reply message
+ *
+ * @param m
+ * @param own_nid
+ * @param mode
+ * @param p
+ */
+void zcan_info_bidi_build(zcan_msg* m,
+                          uint16_t own_nid,
+                          zcan_mode mode,
+                          zcan_info_bidi const* p) {
+  zcan_msg_init(m, ZCAN_GRP_INFO, ZCAN_INFO_BIDI, mode, own_nid);
+  zcan_put_u16(m, p->nid);  // DB1-2
+  zcan_put_u16(m, p->type); // DB3-4
+  zcan_put_u32(m, p->data); // DB5-8
+}
+/**
+ * @brief Parse a BiDi info reply message
+ *
+ * @param m
+ * @param p
+ * @return true
+ * @return false
+ */
+bool zcan_info_bidi_parse(zcan_msg const* m, zcan_info_bidi* p) {
+  if (!zcan_msg_is(m, ZCAN_GRP_INFO, ZCAN_INFO_BIDI) || m->mode == Z_REQ)
+    return false;
+  zcan_reader r = zcan_reader_init(m);
+  p->nid = zcan_read_u16(&r);
+  p->type = zcan_read_u16(&r);
+  p->data = zcan_read_u32(&r);
   return r.ok;
 }
 /**
