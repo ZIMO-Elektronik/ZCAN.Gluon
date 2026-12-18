@@ -73,6 +73,18 @@ a:hover { color: #e00000; }
 
 /* code blocks and inline code */
 .rst-content pre, .highlight { background: #ffffe8 !important; border-color: #c8d4e8; }
+
+/* collapsed Gluon code under a spec frame heading (added by conf.py) */
+details.gluon-code { margin: 0 0 12px; border: 1px solid #c8d4e8; background: #ffffe8; }
+details.gluon-code > summary {
+  cursor: pointer;
+  padding: 2px 8px;
+  font-size: 85%;
+  font-style: italic;
+  color: #2a5aa0;
+}
+details.gluon-code[open] > summary { border-bottom: 1px solid #c8d4e8; }
+details.gluon-code div[class^="highlight"] { margin: 0; border: none; }
 .rst-content code.literal { color: #c00000; background: #fff; border-color: #c8d4e8; }
 
 /* API signatures (breathe) */

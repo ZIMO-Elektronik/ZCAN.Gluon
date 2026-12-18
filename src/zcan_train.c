@@ -9,7 +9,7 @@
 #include "zcan_train.h"
 
 /**
- * @brief Build a train part list message
+ * @brief [0x05.0x01] Build a train part list message
  *
  * @param m
  * @param own_nid
@@ -33,7 +33,7 @@ void zcan_train_part_list_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a train part list message
+ * @brief [0x05.0x01] Parse a train part list message
  *
  * @param m
  * @param p
@@ -53,7 +53,7 @@ bool zcan_train_part_list_parse(zcan_msg const* m, zcan_train_part_list* p) {
   return r.ok;
 }
 /**
- * @brief Build a train part find message
+ * @brief [0x05.0x02] Build a train part find message
  *
  * @param m
  * @param own_nid
@@ -73,7 +73,7 @@ void zcan_train_part_find_build(zcan_msg* m,
   zcan_put_u8(m, (uint8_t)(((p->speed & 0x7Fu) << 1) | (p->dir_inv ? 1u : 0u)));
 }
 /**
- * @brief Parse a train part find message
+ * @brief [0x05.0x02] Parse a train part find message
  *
  * @param m
  * @param p
@@ -96,7 +96,7 @@ bool zcan_train_part_find_parse(zcan_msg const* m, zcan_train_part_find* p) {
 }
 
 /**
- * @brief Build a train owner set message
+ * @brief [0x05.0x03] Build a train owner set message
  *
  * @param m
  * @param own_nid
@@ -115,7 +115,7 @@ void zcan_train_owner_set_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a train owner set message
+ * @brief [0x05.0x03] Parse a train owner set message
  *
  * @param m
  * @param p
@@ -134,7 +134,7 @@ bool zcan_train_owner_set_parse(zcan_msg const* m, zcan_train_owner* p) {
 }
 
 /**
- * @brief Build a train owner delete message
+ * @brief [0x05.0x04] Build a train owner delete message
  *
  * @param m
  * @param own_nid
@@ -150,7 +150,7 @@ void zcan_train_owner_del_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a train owner delete message
+ * @brief [0x05.0x04] Parse a train owner delete message
  *
  * @param m
  * @param owner_nid
@@ -166,7 +166,8 @@ bool zcan_train_owner_del_parse(zcan_msg const* m, uint16_t* owner_nid) {
 }
 
 /**
- * @brief Build a train part message. part_set and part_del share the layout
+ * @brief [0x05.0x08] [0x05.0x0F] Build a train part message. part_set and
+ * part_del share the layout
  *
  * @param m
  * @param cmd
@@ -188,7 +189,7 @@ static void part_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a train part message
+ * @brief [0x05.0x08] [0x05.0x0F] Parse a train part message
  *
  * @param m
  * @param cmd
@@ -208,7 +209,7 @@ part_parse(zcan_msg const* m, zcan_train_cmd cmd, zcan_train_part* p) {
   return r.ok;
 }
 /**
- * @brief Build a train part set message
+ * @brief [0x05.0x08] Build a train part set message
  *
  * @param m
  * @param own_nid
@@ -222,7 +223,7 @@ void zcan_train_part_set_build(zcan_msg* m,
   part_build(m, ZCAN_TRAIN_PART_SET, own_nid, mode, p);
 }
 /**
- * @brief Parse a train part set message
+ * @brief [0x05.0x08] Parse a train part set message
  *
  * @param m
  * @param p
@@ -233,7 +234,7 @@ bool zcan_train_part_set_parse(zcan_msg const* m, zcan_train_part* p) {
   return part_parse(m, ZCAN_TRAIN_PART_SET, p);
 }
 /**
- * @brief Build a train part delete message
+ * @brief [0x05.0x0F] Build a train part delete message
  *
  * @param m
  * @param own_nid
@@ -247,7 +248,7 @@ void zcan_train_part_del_build(zcan_msg* m,
   part_build(m, ZCAN_TRAIN_PART_DEL, own_nid, mode, p);
 }
 /**
- * @brief Parse a train part delete message
+ * @brief [0x05.0x0F] Parse a train part delete message
  *
  * @param m
  * @param p
@@ -258,7 +259,7 @@ bool zcan_train_part_del_parse(zcan_msg const* m, zcan_train_part* p) {
   return part_parse(m, ZCAN_TRAIN_PART_DEL, p);
 }
 /**
- * @brief Build a train part data message
+ * @brief [0x05.0x09] Build a train part data message
  *
  * @param m
  * @param own_nid
@@ -282,7 +283,7 @@ void zcan_train_part_data_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a train part data message
+ * @brief [0x05.0x09] Parse a train part data message
  *
  * @param m
  * @param p

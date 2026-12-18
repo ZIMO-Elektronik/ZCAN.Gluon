@@ -8,7 +8,7 @@
 
 #include "zcan_veh.h"
 /**
- * @brief Build a vehicle state message
+ * @brief [0x02.0x00] Build a vehicle state message
  *
  * @param m
  * @param own_nid
@@ -29,7 +29,7 @@ void zcan_veh_state_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a vehicle state message
+ * @brief [0x02.0x00] Parse a vehicle state message
  *
  * @param m
  * @param p
@@ -48,7 +48,7 @@ bool zcan_veh_state_parse(zcan_msg const* m, zcan_veh_state* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle mode message
+ * @brief [0x02.0x01] Build a vehicle mode message
  *
  * @param m
  * @param own_nid
@@ -69,7 +69,7 @@ void zcan_veh_mode_build(zcan_msg* m,
   zcan_put_u8(m, 0);             // DB8
 }
 /**
- * @brief Parse a vehicle mode message
+ * @brief [0x02.0x01] Parse a vehicle mode message
  *
  * @param m
  * @param p
@@ -88,7 +88,7 @@ bool zcan_veh_mode_parse(zcan_msg const* m, zcan_veh_mode* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle speed message
+ * @brief [0x02.0x02] Build a vehicle speed message
  *
  * @param m
  * @param own_nid
@@ -108,7 +108,7 @@ void zcan_veh_speed_build(zcan_msg* m,
   zcan_put_u16(m, p->master_nid); // DB7-8
 }
 /**
- * @brief Parse a vehicle speed message
+ * @brief [0x02.0x02] Parse a vehicle speed message
  *
  * @param m
  * @param p
@@ -130,7 +130,7 @@ bool zcan_veh_speed_parse(zcan_msg const* m, zcan_veh_speed* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle fx states message
+ * @brief [0x02.0x03] Build a vehicle fx states message
  *
  * @param m
  * @param own_nid
@@ -149,7 +149,7 @@ void zcan_veh_fx_states_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a vehicle fx states message
+ * @brief [0x02.0x03] Parse a vehicle fx states message
  *
  * @param m
  * @param p
@@ -167,7 +167,8 @@ bool zcan_veh_fx_states_parse(zcan_msg const* m, zcan_veh_fx_states* p) {
 }
 
 /**
- * @brief Build a vehicle fx message. fx and sx share the layout
+ * @brief [0x02.0x04] [0x02.0x05] Build a vehicle fx message. fx and sx share
+ * the layout
  *
  * @param m
  * @param cmd
@@ -186,7 +187,7 @@ static void fx_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u16(m, p->value); // DB5-6
 }
 /**
- * @brief Parse a vehicle fx message
+ * @brief [0x02.0x04] [0x02.0x05] Parse a vehicle fx message
  *
  * @param m
  * @param cmd
@@ -203,7 +204,7 @@ static bool fx_parse(zcan_msg const* m, zcan_veh_cmd cmd, zcan_veh_fx* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle fx message
+ * @brief [0x02.0x04] Build a vehicle fx message
  *
  * @param m
  * @param own_nid
@@ -217,7 +218,7 @@ void zcan_veh_fx_build(zcan_msg* m,
   fx_build(m, ZCAN_VEH_FX, own_nid, mode, p);
 }
 /**
- * @brief Parse a vehicle fx message
+ * @brief [0x02.0x04] Parse a vehicle fx message
  *
  * @param m
  * @param p
@@ -229,7 +230,7 @@ bool zcan_veh_fx_parse(zcan_msg const* m, zcan_veh_fx* p) {
 }
 
 /**
- * @brief Build a vehicle sx message
+ * @brief [0x02.0x05] Build a vehicle sx message
  *
  * @param m
  * @param own_nid
@@ -243,7 +244,7 @@ void zcan_veh_sx_build(zcan_msg* m,
   fx_build(m, ZCAN_VEH_SX, own_nid, mode, p);
 }
 /**
- * @brief Parse a vehicle sx message
+ * @brief [0x02.0x05] Parse a vehicle sx message
  *
  * @param m
  * @param p
@@ -254,7 +255,7 @@ bool zcan_veh_sx_parse(zcan_msg const* m, zcan_veh_fx* p) {
   return fx_parse(m, ZCAN_VEH_SX, p);
 }
 /**
- * @brief Build a vehicle fx mode message
+ * @brief [0x02.0x08] Build a vehicle fx mode message
  *
  * @param m
  * @param own_nid
@@ -271,7 +272,7 @@ void zcan_veh_fx_mode_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u32(m, p->modes); // DB5-8
 }
 /**
- * @brief Parse a vehicle fx mode message
+ * @brief [0x02.0x08] Parse a vehicle fx mode message
  *
  * @param m
  * @param p
@@ -287,7 +288,7 @@ bool zcan_veh_fx_mode_parse(zcan_msg const* m, zcan_veh_fx_mode* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle vendor UID message
+ * @brief [0x02.0x0C] Build a vehicle vendor UID message
  *
  * @param m
  * @param own_nid
@@ -304,7 +305,7 @@ void zcan_veh_vendor_uid_build(zcan_msg* m,
   zcan_put_u32(m, p->uid);    // DB5-8
 }
 /**
- * @brief Parse a vehicle vendor UID message
+ * @brief [0x02.0x0C] Parse a vehicle vendor UID message
  *
  * @param m
  * @param p
@@ -321,7 +322,7 @@ bool zcan_veh_vendor_uid_parse(zcan_msg const* m, zcan_veh_vendor_uid* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle active message
+ * @brief [0x02.0x10] Build a vehicle active message
  *
  * @param m
  * @param own_nid
@@ -337,7 +338,7 @@ void zcan_veh_active_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u16(m, p->mode); // DB3-4
 }
 /**
- * @brief Parse a vehicle active message
+ * @brief [0x02.0x10] Parse a vehicle active message
  *
  * @param m
  * @param p
@@ -352,7 +353,7 @@ bool zcan_veh_active_parse(zcan_msg const* m, zcan_veh_active* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle recall message
+ * @brief [0x02.0x11] Build a vehicle recall message
  *
  * @param m
  * @param own_nid
@@ -367,7 +368,7 @@ void zcan_veh_recall_build(zcan_msg* m,
   for (int i = 0; i < 4; i++) zcan_put_u16(m, p->nid[i]); // DB1-8
 }
 /**
- * @brief Parse a vehicle recall message
+ * @brief [0x02.0x11] Parse a vehicle recall message
  *
  * @param m
  * @param p
@@ -381,7 +382,7 @@ bool zcan_veh_recall_parse(zcan_msg const* m, zcan_veh_recall* p) {
   return r.ok;
 }
 /**
- * @brief Build a last control message for a vehicle
+ * @brief [0x02.0x12] Build a last control message for a vehicle
  *
  * @param m
  * @param own_nid
@@ -401,7 +402,7 @@ void zcan_veh_last_ctrl_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a vehicle last control message
+ * @brief [0x02.0x12] Parse a vehicle last control message
  *
  * @param m
  * @param p
@@ -419,7 +420,8 @@ bool zcan_veh_last_ctrl_parse(zcan_msg const* m, zcan_veh_last_ctrl* p) {
   return r.ok;
 }
 /**
- * @brief Compute the vehicle delete check word (DB7-8): obj_nid XOR ~nid
+ * @brief [0x02.0x14] Compute the vehicle delete check word (DB7-8): obj_nid XOR
+ * ~nid
  *
  * @param obj_nid
  * @param nid
@@ -429,7 +431,7 @@ static uint16_t delete_check(uint16_t obj_nid, uint16_t nid) {
   return (uint16_t)(obj_nid ^ (uint16_t)~nid);
 }
 /**
- * @brief Build a vehicle delete message
+ * @brief [0x02.0x14] Build a vehicle delete message
  *
  * @param m
  * @param own_nid
@@ -447,7 +449,7 @@ void zcan_veh_delete_build(zcan_msg* m,
   if (mode == Z_CMD) zcan_put_u16(m, delete_check(p->obj_nid, p->nid));
 }
 /**
- * @brief Parse a vehicle delete message
+ * @brief [0x02.0x14] Parse a vehicle delete message
  *
  * @param m
  * @param p
@@ -465,7 +467,7 @@ bool zcan_veh_delete_parse(zcan_msg const* m, zcan_veh_delete* p) {
   return r.ok;
 }
 /**
- * @brief Build a vehicle state X message
+ * @brief [0x02.0x20] Build a vehicle state X message
  *
  * @param m
  * @param own_nid
@@ -476,7 +478,7 @@ void zcan_veh_state_x_build(zcan_msg* m, uint16_t own_nid, uint16_t nid) {
   zcan_put_u16(m, nid); // DB1-2
 }
 /**
- * @brief Parse a vehicle state X message
+ * @brief [0x02.0x20] Parse a vehicle state X message
  *
  * @param m
  * @param nid

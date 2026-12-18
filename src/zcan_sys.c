@@ -10,7 +10,7 @@
 // Field order = spec table order DB1..DB8. One layout per command across its
 // modes, so parse checks group and cmd and leaves the mode to m->mode
 /**
- * @brief Build a system state message
+ * @brief [0x00.0x00] Build a system state message
  *
  * @param m
  * @param own_nid
@@ -27,7 +27,7 @@ void zcan_sys_state_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u8(m, p->mode); // DB4
 }
 /**
- * @brief Parse a system state message
+ * @brief [0x00.0x00] Parse a system state message
  *
  * @param m
  * @param p
@@ -43,7 +43,7 @@ bool zcan_sys_state_parse(zcan_msg const* m, zcan_sys_state* p) {
   return r.ok;
 }
 /**
- * @brief Build a system reset message
+ * @brief [0x00.0x02] Build a system reset message
  *
  * @param m
  * @param own_nid
@@ -59,7 +59,7 @@ void zcan_sys_reset_build(zcan_msg* m,
   zcan_put_u16(m, p->code); // DB3-4
 }
 /**
- * @brief Parse a system reset message
+ * @brief [0x00.0x02] Parse a system reset message
  *
  * @param m
  * @param p
@@ -74,7 +74,7 @@ bool zcan_sys_reset_parse(zcan_msg const* m, zcan_sys_reset* p) {
   return r.ok;
 }
 /**
- * @brief Build a system power source message
+ * @brief [0x00.0x04] Build a system power source message
  *
  * @param m
  * @param own_nid
@@ -90,7 +90,7 @@ void zcan_sys_power_source_build(zcan_msg* m,
   if (mode >= Z_EVT) zcan_put_u8(m, p->mode); // DB3
 }
 /**
- * @brief Parse a system power source message
+ * @brief [0x00.0x04] Parse a system power source message
  *
  * @param m
  * @param p
@@ -106,7 +106,7 @@ bool zcan_sys_power_source_parse(zcan_msg const* m, zcan_sys_power_source* p) {
 }
 
 /**
- * @brief Build a system error message
+ * @brief [0x00.0x10] Build a system error message
  *
  * @param m
  * @param own_nid
@@ -124,7 +124,7 @@ void zcan_sys_error_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a system error message
+ * @brief [0x00.0x10] Parse a system error message
  *
  * @param m
  * @param p
@@ -141,7 +141,7 @@ bool zcan_sys_error_parse(zcan_msg const* m, zcan_sys_error* p) {
 }
 
 /**
- * @brief Build a system TSE error message
+ * @brief [0x00.0x11] Build a system TSE error message
  *
  * @param m
  * @param own_nid
@@ -159,7 +159,7 @@ void zcan_sys_tse_error_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse a system TSE error message
+ * @brief [0x00.0x11] Parse a system TSE error message
  *
  * @param m
  * @param p

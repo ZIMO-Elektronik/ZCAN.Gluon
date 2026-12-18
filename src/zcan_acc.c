@@ -11,7 +11,7 @@
 // value fields in Z_REQ, so parse checks group and cmd and reads the rest by
 // m->mode
 /**
- * @brief Build an accessory state message
+ * @brief [0x01.0x00] Build an accessory state message
  *
  * @param m
  * @param own_nid
@@ -30,7 +30,7 @@ void zcan_acc_state_build(zcan_msg* m,
   zcan_put_u16(m, p->ctrl_tick); // DB7-8
 }
 /**
- * @brief Parse an accessory state message
+ * @brief [0x01.0x00] Parse an accessory state message
  *
  * @param m
  * @param p
@@ -48,7 +48,7 @@ bool zcan_acc_state_parse(zcan_msg const* m, zcan_acc_state* p) {
   return r.ok;
 }
 /**
- * @brief Build an accessory mode message
+ * @brief [0x01.0x01] Build an accessory mode message
  *
  * @param m
  * @param own_nid
@@ -65,8 +65,8 @@ void zcan_acc_mode_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse an accessory mode message. Short and long form share the cmd;
- * only the DLC tells them apart, so the short form must match
+ * @brief [0x01.0x01] Parse an accessory mode message. Short and long form share
+ * the cmd; only the DLC tells them apart, so the short form must match
  *
  * @param m
  * @param p
@@ -83,7 +83,7 @@ bool zcan_acc_mode_parse(zcan_msg const* m, zcan_acc_mode* p) {
   return true;
 }
 /**
- * @brief Build an accessory mode long message
+ * @brief [0x01.0x01] Build an accessory mode long message
  *
  * @param m
  * @param own_nid
@@ -104,8 +104,8 @@ void zcan_acc_mode_long_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse an accessory mode long message. short form frame is too short
- * and fails the reader
+ * @brief [0x01.0x01] Parse an accessory mode long message. short form frame is
+ * too short and fails the reader
  *
  * @param m
  * @param p
@@ -124,7 +124,7 @@ bool zcan_acc_mode_long_parse(zcan_msg const* m, zcan_acc_mode_long* p) {
   return r.ok;
 }
 /**
- * @brief Build an accessory port message
+ * @brief [0x01.0x02] Build an accessory port message
  *
  * @param m
  * @param own_nid
@@ -141,7 +141,7 @@ void zcan_acc_port_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u32(m, p->states); // DB5-8
 }
 /**
- * @brief Parse an accessory port message
+ * @brief [0x01.0x02] Parse an accessory port message
  *
  * @param m
  * @param p
@@ -158,7 +158,7 @@ bool zcan_acc_port_parse(zcan_msg const* m, zcan_acc_port* p) {
 }
 
 /**
- * @brief Build an accessory pin4 message
+ * @brief [0x01.0x04] Build an accessory pin4 message
  *
  * @param m
  * @param own_nid
@@ -176,7 +176,7 @@ void zcan_acc_pin4_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse an accessory pin4 message
+ * @brief [0x01.0x04] Parse an accessory pin4 message
  *
  * @param m
  * @param p
@@ -195,7 +195,7 @@ bool zcan_acc_pin4_parse(zcan_msg const* m, zcan_acc_pin4* p) {
 // StEin vehicle counts (0x0E module, 0x0F section): DLC 6
 // (stmF4canl_accessory.c CANL_Acc5Cmd)
 /**
- * @brief Build an accessory data message
+ * @brief [0x01.0x05] Build an accessory data message
  *
  * @param m
  * @param own_nid
@@ -216,7 +216,7 @@ void zcan_acc_data_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse an accessory data message. db7-8 optional, see
+ * @brief [0x01.0x05] Parse an accessory data message. db7-8 optional, see
  * zcan_acc_data_build
  *
  * @param m
@@ -238,7 +238,7 @@ bool zcan_acc_data_parse(zcan_msg const* m, zcan_acc_data* p) {
   return r.ok;
 }
 /**
- * @brief Build an accessory pin6 message
+ * @brief [0x01.0x06] Build an accessory pin6 message
  *
  * @param m
  * @param own_nid
@@ -256,7 +256,7 @@ void zcan_acc_pin6_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u16(m, p->value); // DB5-6
 }
 /**
- * @brief Parse an accessory pin6 message
+ * @brief [0x01.0x06] Parse an accessory pin6 message
  *
  * @param m
  * @param p
@@ -274,8 +274,8 @@ bool zcan_acc_pin6_parse(zcan_msg const* m, zcan_acc_pin6* p) {
 }
 
 /**
- * @brief Build an accessory track limit message. see discrepancy note about
- * this cmd
+ * @brief [0x01.0x07] Build an accessory track limit message. see discrepancy
+ * note about this cmd
  *
  * @param m
  * @param own_nid
@@ -295,7 +295,7 @@ void zcan_acc_track_limit_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u8(m, p->hlu); // DB8
 }
 /**
- * @brief Parse an accessory track limit message
+ * @brief [0x01.0x07] Parse an accessory track limit message
  *
  * @param m
  * @param p
@@ -314,7 +314,7 @@ bool zcan_acc_track_limit_parse(zcan_msg const* m, zcan_acc_track_limit* p) {
   return r.ok;
 }
 /**
- * @brief Build an accessory pin8 message
+ * @brief [0x01.0x08] Build an accessory pin8 message
  *
  * @param m
  * @param own_nid
@@ -332,7 +332,7 @@ void zcan_acc_pin8_build(zcan_msg* m,
   if (mode != Z_REQ) zcan_put_u32(m, p->data); // DB5-8
 }
 /**
- * @brief Parse an accessory pin8 message
+ * @brief [0x01.0x08] Parse an accessory pin8 message
  *
  * @param m
  * @param p
@@ -350,7 +350,7 @@ bool zcan_acc_pin8_parse(zcan_msg const* m, zcan_acc_pin8* p) {
 }
 
 /**
- * @brief Build an accessory multi limit message
+ * @brief [0x01.0x09] Build an accessory multi limit message
  *
  * @param m
  * @param own_nid
@@ -369,7 +369,7 @@ void zcan_acc_multi_limit_build(zcan_msg* m,
 }
 
 /**
- * @brief Parse an accessory multi limit message
+ * @brief [0x01.0x09] Parse an accessory multi limit message
  *
  * @param m
  * @param p
@@ -387,7 +387,7 @@ bool zcan_acc_multi_limit_parse(zcan_msg const* m, zcan_acc_multi_limit* p) {
   return r.ok;
 }
 /**
- * @brief Build an accessory signal message
+ * @brief [0x01.0x0A] Build an accessory signal message
  *
  * @param m
  * @param own_nid
@@ -406,7 +406,7 @@ void zcan_acc_signal_build(zcan_msg* m,
   for (int i = 0; i < 4; i++) zcan_put_u8(m, p->code[i]); // DB5-8
 }
 /**
- * @brief Parse an accessory signal message
+ * @brief [0x01.0x0A] Parse an accessory signal message
  *
  * @param m
  * @param p
@@ -424,7 +424,7 @@ bool zcan_acc_signal_parse(zcan_msg const* m, zcan_acc_signal* p) {
   return r.ok;
 }
 /**
- * @brief Build an accessory time diff message
+ * @brief [0x01.0x18] Build an accessory time diff message
  *
  * @param m
  * @param own_nid
@@ -439,7 +439,7 @@ void zcan_acc_time_diff_build(zcan_msg* m,
   zcan_put_u32(m, p->time_ms);  // DB5-8
 }
 /**
- * @brief Parse an accessory time diff message
+ * @brief [0x01.0x18] Parse an accessory time diff message
  *
  * @param m
  * @param p

@@ -10,7 +10,7 @@
 #include "zcan_info.h"
 
 /**
- * @brief Build a power info request message
+ * @brief [0x08.0x00] Build a power info request message
  *
  * @param m
  * @param own_nid
@@ -24,7 +24,7 @@ void zcan_info_power_req_build(zcan_msg* m,
   zcan_put_u8(m, p->pin);  // DB3
 }
 /**
- * @brief Parse a power info request message
+ * @brief [0x08.0x00] Parse a power info request message
  *
  * @param m
  * @param p
@@ -40,7 +40,7 @@ bool zcan_info_power_req_parse(zcan_msg const* m, zcan_info_power_req* p) {
   return r.ok;
 }
 /**
- * @brief Build a power info reply message
+ * @brief [0x08.0x00] Build a power info reply message
  *
  * @param m
  * @param own_nid
@@ -59,7 +59,7 @@ void zcan_info_power_build(zcan_msg* m,
   zcan_put_u16(m, p->current); // DB7-8
 }
 /**
- * @brief Parse a power info reply message
+ * @brief [0x08.0x00] Parse a power info reply message
  *
  * @param m
  * @param p
@@ -78,7 +78,7 @@ bool zcan_info_power_parse(zcan_msg const* m, zcan_info_power* p) {
   return r.ok;
 }
 /**
- * @brief Build a track signal statistics message
+ * @brief [0x08.0x02] Build a track signal statistics message
  *
  * @param m
  * @param own_nid
@@ -96,7 +96,7 @@ void zcan_info_tse_stats_build(zcan_msg* m,
   zcan_put_u16(m, p->rx_count); // DB7-8
 }
 /**
- * @brief Parse a track signal statistics message
+ * @brief [0x08.0x02] Parse a track signal statistics message
  *
  * @param m
  * @param p
@@ -114,7 +114,7 @@ bool zcan_info_tse_stats_parse(zcan_msg const* m, zcan_info_tse_stats* p) {
   return r.ok;
 }
 /**
- * @brief Build a loco info message
+ * @brief [0x08.0x04] Build a loco info message
  *
  * @param m
  * @param own_nid
@@ -133,7 +133,7 @@ void zcan_info_loco_build(zcan_msg* m,
   zcan_put_u16(m, 0);           // DB7-8
 }
 /**
- * @brief Parse a loco info message
+ * @brief [0x08.0x04] Parse a loco info message
  *
  * @param m
  * @param p
@@ -150,7 +150,7 @@ bool zcan_info_loco_parse(zcan_msg const* m, zcan_info_loco* p) {
   return r.ok;
 }
 /**
- * @brief Build a BiDi info request message
+ * @brief [0x08.0x05] Build a BiDi info request message
  *
  * @param m
  * @param own_nid
@@ -165,7 +165,7 @@ void zcan_info_bidi_req_build(zcan_msg* m,
   zcan_put_u16(m, p->type);    // DB5-6
 }
 /**
- * @brief Parse a BiDi info request message
+ * @brief [0x08.0x05] Parse a BiDi info request message
  *
  * @param m
  * @param p
@@ -182,7 +182,7 @@ bool zcan_info_bidi_req_parse(zcan_msg const* m, zcan_info_bidi_req* p) {
   return r.ok;
 }
 /**
- * @brief Build a BiDi info reply message
+ * @brief [0x08.0x05] Build a BiDi info reply message
  *
  * @param m
  * @param own_nid
@@ -199,7 +199,7 @@ void zcan_info_bidi_build(zcan_msg* m,
   zcan_put_u32(m, p->data); // DB5-8
 }
 /**
- * @brief Parse a BiDi info reply message
+ * @brief [0x08.0x05] Parse a BiDi info reply message
  *
  * @param m
  * @param p
@@ -216,7 +216,7 @@ bool zcan_info_bidi_parse(zcan_msg const* m, zcan_info_bidi* p) {
   return r.ok;
 }
 /**
- * @brief Build a module info message
+ * @brief [0x08.0x08] Build a module info message
  *
  * @param m
  * @param own_nid
@@ -234,7 +234,8 @@ void zcan_info_modul_build(zcan_msg* m,
   zcan_put_u32(m, p->value); // DB5-8
 }
 /**
- * @brief Parse the DLC 6 form of a module info: type and value, no NId
+ * @brief [0x08.0x08] Parse the DLC 6 form of a module info: type and value, no
+ * NId
  *
  * @param m
  * @param p
@@ -249,7 +250,7 @@ static bool parse_modul_dlc6(zcan_msg const* m, zcan_info_modul* p) {
   return r.ok;
 }
 /**
- * @brief Parse a module info message
+ * @brief [0x08.0x08] Parse a module info message
  *
  * @param m
  * @param p
@@ -267,7 +268,7 @@ bool zcan_info_modul_parse(zcan_msg const* m, zcan_info_modul* p) {
   return r.ok;
 }
 /**
- * @brief Build a module config message
+ * @brief [0x08.0x0A] Build a module config message
  *
  * @param m
  * @param own_nid
@@ -285,7 +286,7 @@ void zcan_info_config_build(zcan_msg* m,
   zcan_put_u16(m, p->value); // DB7-8
 }
 /**
- * @brief Parse a module config message
+ * @brief [0x08.0x0A] Parse a module config message
  *
  * @param m
  * @param p
@@ -302,7 +303,7 @@ bool zcan_info_config_parse(zcan_msg const* m, zcan_info_config* p) {
   return r.ok;
 }
 /**
- * @brief Build a ZACK info message
+ * @brief [0x08.0x06] Build a ZACK info message
  *
  * @param m
  * @param own_nid
@@ -319,7 +320,7 @@ void zcan_info_zack_build(zcan_msg* m,
   zcan_put_u16(m, p->value); // DB5-6
 }
 /**
- * @brief Parse a ZACK info message
+ * @brief [0x08.0x06] Parse a ZACK info message
  *
  * @param m
  * @param p
@@ -335,7 +336,7 @@ bool zcan_info_zack_parse(zcan_msg const* m, zcan_info_zack* p) {
   return r.ok;
 }
 /**
- * @brief Build a config docu message
+ * @brief [0x08.0x0C] Build a config docu message
  *
  * @param m
  * @param own_nid
@@ -352,7 +353,7 @@ void zcan_info_config_docu_build(zcan_msg* m,
   zcan_put_u32(m, p->tag); // DB5-8
 }
 /**
- * @brief Parse a config docu message
+ * @brief [0x08.0x0C] Parse a config docu message
  *
  * @param m
  * @param p
@@ -368,7 +369,7 @@ bool zcan_info_config_docu_parse(zcan_msg const* m, zcan_info_config_docu* p) {
   return r.ok;
 }
 /**
- * @brief Build a time diff config message
+ * @brief [0x08.0x18] Build a time diff config message
  *
  * @param m
  * @param own_nid
@@ -389,7 +390,7 @@ void zcan_info_time_diff_cfg_build(zcan_msg* m,
   zcan_put_u8(m, p->pin[2]); // DB8
 }
 /**
- * @brief Parse a time diff config message
+ * @brief [0x08.0x18] Parse a time diff config message
  *
  * @param m
  * @param p
