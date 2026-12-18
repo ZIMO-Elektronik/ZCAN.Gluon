@@ -916,6 +916,239 @@ static void test_train_part_data(void) {
   CHECK(!zcan_train_part_data_parse(&m, &p));
 }
 
+// Received group 0x08 frame from raw wire bytes
+static zcan_msg
+info_rx(uint8_t cmd, zcan_mode mode, uint8_t const* bytes, uint8_t len) {
+  zcan_msg m;
+  zcan_msg_init(&m, ZCAN_GRP_INFO, cmd, mode, 0x9A01u);
+  memcpy(m.data, bytes, len);
+  m.len = len;
+  return m;
+}
+
+static void test_info_power_req(void) {
+  zcan_msg m;
+  zcan_info_power_req const rq = {0x9A01u, 0x02u};
+  zcan_info_power_req_build(&m, 0xC000u, &rq);
+  uint8_t const wire[3] = {0x01, 0x9A, 0x02};
+  CHECK(m.group == ZCAN_GRP_INFO && m.cmd == ZCAN_INFO_POWER &&
+        m.mode == Z_REQ && m.len == 3 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_power_req p = {0, 0};
+  CHECK(zcan_info_power_req_parse(&m, &p) && p.nid == 0x9A01u && p.pin == 2);
+  m.len = 2;
+  CHECK(!zcan_info_power_req_parse(&m, &p));
+  m.len = 3;
+  m.mode = Z_ACK;
+  CHECK(!zcan_info_power_req_parse(&m, &p));
+}
+
+static void test_info_power(void) {
+  zcan_msg m;
+  zcan_info_power const pw = {0x01u,
+                              ZCAN_INFO_POWER_RAILCOM |
+                                ZCAN_INFO_POWER_SERVICE << 4 |
+                                ZCAN_INFO_POWER_MAX_I,
+                              0x5544u,
+                              0x7766u};
+  zcan_info_power_build(&m, 0xC000u, Z_EVT, &pw);
+  uint8_t const wire[8] = {0x01, 0x00, 0x44, 0x01, 0x44, 0x55, 0x66, 0x77};
+  CHECK(m.cmd == ZCAN_INFO_POWER && m.mode == Z_EVT && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_power p = {0, 0, 0, 0};
+  CHECK(zcan_info_power_parse(&m, &p) && p.pin == 1 && p.status == 0x0144u &&
+        p.voltage == 0x5544u && p.current == 0x7766u);
+  CHECK((p.status & ZCAN_INFO_POWER_MODE_MASK) >> 4 == ZCAN_INFO_POWER_SERVICE);
+  m.len = 7;
+  CHECK(!zcan_info_power_parse(&m, &p));
+  m.len = 8;
+  m.mode = Z_REQ;
+  CHECK(!zcan_info_power_parse(&m, &p));
+}
+
+static void test_info_tse_stats(void) {
+  zcan_msg m;
+  zcan_info_tse_stats const ts = {
+    0xC000u, ZCAN_INFO_TSE_DCC_BIDI, 0x0433u, 0x0211u};
+  zcan_info_tse_stats_build(&m, 0xC000u, Z_EVT, &ts);
+  uint8_t const wire[8] = {0x00, 0xC0, 0x00, 0x00, 0x33, 0x04, 0x11, 0x02};
+  CHECK(m.cmd == ZCAN_INFO_TSE_STATS && m.mode == Z_EVT && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_tse_stats p = {0, 0, 0, 0};
+  CHECK(zcan_info_tse_stats_parse(&m, &p) && p.nid == 0xC000u &&
+        p.type == ZCAN_INFO_TSE_DCC_BIDI && p.tx_count == 0x0433u &&
+        p.rx_count == 0x0211u);
+  m.len = 7;
+  CHECK(!zcan_info_tse_stats_parse(&m, &p));
+  m.len = 8;
+  m.mode = Z_REQ;
+  CHECK(!zcan_info_tse_stats_parse(&m, &p));
+}
+
+static void test_info_loco(void) {
+  zcan_msg m;
+  zcan_info_loco const lo = {0x0211u, 0x4433u, 0x6655u};
+  zcan_info_loco_build(&m, 0xC000u, Z_EVT, &lo);
+  uint8_t const wire[8] = {0x11, 0x02, 0x33, 0x44, 0x55, 0x66, 0x00, 0x00};
+  CHECK(m.cmd == ZCAN_INFO_LOCO && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_loco p = {0, 0, 0};
+  CHECK(zcan_info_loco_parse(&m, &p) && p.nid == 0x0211u &&
+        p.tx_count == 0x4433u && p.rx_count == 0x6655u);
+  m.len = 6; // DLC 6 form
+  CHECK(zcan_info_loco_parse(&m, &p) && p.rx_count == 0x6655u);
+  m.len = 5;
+  CHECK(!zcan_info_loco_parse(&m, &p));
+  zcan_info_loco_build(&m, 0xC0C2u, Z_REQ, &lo);
+  CHECK(m.len == 2 && zcan_info_loco_parse(&m, &p) && p.nid == 0x0211u &&
+        p.tx_count == 0 && p.rx_count == 0);
+}
+
+static void test_info_bidi(void) {
+  zcan_msg m;
+  zcan_info_bidi_req const rq = {0xC000u, 0x0211u, ZCAN_INFO_BIDI_SPEED};
+  zcan_info_bidi_req_build(&m, 0xC0C2u, &rq);
+  uint8_t const rq_wire[6] = {0x00, 0xC0, 0x11, 0x02, 0x00, 0x01};
+  CHECK(m.cmd == ZCAN_INFO_BIDI && m.mode == Z_REQ && m.len == 6 &&
+        memcmp(m.data, rq_wire, sizeof rq_wire) == 0);
+  zcan_info_bidi_req q = {0, 0, 0};
+  CHECK(zcan_info_bidi_req_parse(&m, &q) && q.src_nid == 0xC000u &&
+        q.nid == 0x0211u && q.type == ZCAN_INFO_BIDI_SPEED);
+  m.len = 5;
+  CHECK(!zcan_info_bidi_req_parse(&m, &q));
+
+  zcan_info_bidi const bd = {0x0211u, ZCAN_INFO_BIDI_TILT_CURVE, 0x88776655u};
+  zcan_info_bidi_build(&m, 0xC000u, Z_EVT, &bd);
+  uint8_t const wire[8] = {0x11, 0x02, 0x01, 0x01, 0x55, 0x66, 0x77, 0x88};
+  CHECK(m.len == 8 && memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_bidi p = {0, 0, 0};
+  CHECK(zcan_info_bidi_parse(&m, &p) && p.nid == 0x0211u &&
+        p.type == ZCAN_INFO_BIDI_TILT_CURVE && p.data == 0x88776655u);
+  m.len = 7;
+  CHECK(!zcan_info_bidi_parse(&m, &p));
+  m.len = 8;
+  m.mode = Z_REQ;
+  CHECK(!zcan_info_bidi_parse(&m, &p));
+  // fill level of container 2, 75 %; reply without value
+  uint8_t const level[8] = {0x11, 0x02, 0x02, 0x04, 0x4B, 0x00, 0x00, 0x00};
+  m = info_rx(ZCAN_INFO_BIDI, Z_EVT, level, 8);
+  CHECK(zcan_info_bidi_parse(&m, &p) && p.type == ZCAN_INFO_BIDI_LEVEL + 2 &&
+        p.data == 75);
+  uint8_t const failed[8] = {0x11, 0x02, 0x00, 0x10, 0xFF, 0xFF, 0xFF, 0xFF};
+  m = info_rx(ZCAN_INFO_BIDI, Z_ACK, failed, 8);
+  CHECK(zcan_info_bidi_parse(&m, &p) && p.type == ZCAN_INFO_BIDI_TRACK_U &&
+        p.data == ZCAN_INFO_BIDI_FAILED);
+}
+
+static void test_info_modul(void) {
+  zcan_msg m;
+  zcan_info_modul const mi = {0x9A01u, ZCAN_INFO_SW_VERSION, 0x0802002Au};
+  zcan_info_modul_build(&m, 0x9A01u, Z_ACK, &mi);
+  uint8_t const wire[8] = {0x01, 0x9A, 0x02, 0x00, 0x2A, 0x00, 0x02, 0x08};
+  CHECK(m.cmd == ZCAN_INFO_MODUL && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_modul p = {0, 0, 0};
+  CHECK(zcan_info_modul_parse(&m, &p) && p.nid == 0x9A01u &&
+        p.type == ZCAN_INFO_SW_VERSION && p.value == 0x0802002Au);
+  m.len = 7;
+  CHECK(!zcan_info_modul_parse(&m, &p));
+  zcan_info_modul_build(&m, 0x9A01u, Z_REQ, &mi);
+  CHECK(m.len == 4 && zcan_info_modul_parse(&m, &p) &&
+        p.type == ZCAN_INFO_SW_VERSION && p.value == 0);
+  m.len = 3;
+  CHECK(!zcan_info_modul_parse(&m, &p));
+  // DLC 6 form: clock date 17.12.2026, module = sender
+  uint8_t const dlc6[6] = {0x05, 0x00, 0x11, 0x0C, 0xEA, 0x07};
+  m = info_rx(ZCAN_INFO_MODUL, Z_ACK, dlc6, 6);
+  CHECK(zcan_info_modul_parse(&m, &p) && p.nid == 0x9A01u &&
+        p.type == ZCAN_INFO_CLOCK_DATE && p.value == 0x07EA0C11u);
+  // add-on at connector 1: one servo board
+  uint8_t const addon[8] = {0x01, 0x9A, 0x10, 0x02, 0x01, 0x00, 0x00, 0x91};
+  m = info_rx(ZCAN_INFO_MODUL, Z_ACK, addon, 8);
+  CHECK(zcan_info_modul_parse(&m, &p) && p.type == ZCAN_INFO_ADDON1 &&
+        p.value >> 16 == ZCAN_INFO_DEVICE_SERVO_ADDON && (p.value & 0xFF) == 1);
+}
+
+static void test_info_config(void) {
+  zcan_msg m;
+  zcan_info_config const cf = {0x9A01u, 0x90112010u, 0x0BB8u};
+  zcan_info_config_build(&m, 0xC000u, Z_CMD, &cf);
+  uint8_t const wire[8] = {0x01, 0x9A, 0x10, 0x20, 0x11, 0x90, 0xB8, 0x0B};
+  CHECK(m.cmd == ZCAN_INFO_CONFIG && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_config p = {0, 0, 0};
+  CHECK(zcan_info_config_parse(&m, &p) && p.nid == 0x9A01u &&
+        p.tag == 0x90112010u && p.value == 0x0BB8u);
+  m.len = 7;
+  CHECK(!zcan_info_config_parse(&m, &p));
+  zcan_info_config_build(&m, 0xC000u, Z_REQ, &cf);
+  CHECK(m.len == 6 && zcan_info_config_parse(&m, &p) && p.tag == 0x90112010u &&
+        p.value == 0);
+  m.len = 5;
+  CHECK(!zcan_info_config_parse(&m, &p));
+}
+
+static void test_info_zack(void) {
+  zcan_msg m;
+  zcan_info_zack const zk = {0x0211u, ZCAN_INFO_ZACK_LOCO, 0x0433u};
+  zcan_info_zack_build(&m, 0xC000u, Z_ACK, &zk);
+  uint8_t const wire[6] = {0x11, 0x02, 0x00, 0x02, 0x33, 0x04};
+  CHECK(m.cmd == ZCAN_INFO_ZACK && m.len == 6 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_zack p = {0, 0, 0};
+  CHECK(zcan_info_zack_parse(&m, &p) && p.nid == 0x0211u &&
+        p.type == ZCAN_INFO_ZACK_LOCO && p.value == 0x0433u);
+  m.len = 5;
+  CHECK(!zcan_info_zack_parse(&m, &p));
+}
+
+static void test_info_config_docu(void) {
+  zcan_msg m;
+  zcan_info_config_docu const dq = {0x9A01u, ZCAN_INFO_DOCU_NEXT, 0};
+  zcan_info_config_docu_build(&m, 0xC3A7u, Z_REQ, &dq);
+  uint8_t const wire[8] = {0x01, 0x9A, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+  CHECK(m.cmd == ZCAN_INFO_CONFIG_DOCU && m.mode == Z_REQ && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_config_docu p = {0, 0, 0};
+  CHECK(zcan_info_config_docu_parse(&m, &p) && p.nid == 0x9A01u &&
+        p.cmd == ZCAN_INFO_DOCU_NEXT && p.tag == 0);
+  // reply with the next tag
+  uint8_t const next[8] = {0x01, 0x9A, 0x01, 0x00, 0x10, 0x20, 0x11, 0x90};
+  m = info_rx(ZCAN_INFO_CONFIG_DOCU, Z_ACK, next, 8);
+  CHECK(zcan_info_config_docu_parse(&m, &p) && p.tag == 0x90112010u);
+  m.len = 7;
+  CHECK(!zcan_info_config_docu_parse(&m, &p));
+}
+
+static void test_info_time_diff_cfg(void) {
+  zcan_msg m;
+  zcan_info_time_diff_cfg const td = {0x9A01u,
+                                      0x5F01u,
+                                      ZCAN_INFO_TD_ONE_SHOT |
+                                        ZCAN_INFO_TD_SECTION3_MID,
+                                      {0x02, 0x03, 0x04}};
+  zcan_info_time_diff_cfg_build(&m, 0xC000u, Z_CMD, &td);
+  uint8_t const wire[8] = {0x01, 0x9A, 0x01, 0x5F, 0x82, 0x02, 0x03, 0x04};
+  CHECK(m.cmd == ZCAN_INFO_TIME_DIFF_CFG && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_info_time_diff_cfg p = {0, 0, 0, {0, 0, 0}};
+  CHECK(zcan_info_time_diff_cfg_parse(&m, &p) && p.nid == 0x9A01u &&
+        p.time_diff_nid == 0x5F01u && p.mode == 0x82u && p.pin[0] == 2 &&
+        p.pin[1] == 3 && p.pin[2] == 4);
+  m.len = 7;
+  CHECK(!zcan_info_time_diff_cfg_parse(&m, &p));
+  zcan_info_time_diff_cfg_build(&m, 0xC000u, Z_REQ, &td);
+  CHECK(m.len == 4 && zcan_info_time_diff_cfg_parse(&m, &p) && p.mode == 0 &&
+        p.pin[2] == 0);
+  m.len = 3;
+  CHECK(!zcan_info_time_diff_cfg_parse(&m, &p));
+  // reply for an empty slot
+  uint8_t const empty[8] = {0x01, 0x9A, 0x07, 0x5F, 0xFF, 0xFF, 0xFF, 0xFF};
+  m = info_rx(ZCAN_INFO_TIME_DIFF_CFG, Z_ACK, empty, 8);
+  CHECK(zcan_info_time_diff_cfg_parse(&m, &p) && p.time_diff_nid == 0x5F07u &&
+        p.mode == ZCAN_INFO_TD_NONE && p.pin[0] == ZCAN_INFO_TD_NONE);
+}
+
 int main(void) {
   test_pack_mixed_widths();
   test_id_pack();
@@ -960,5 +1193,15 @@ int main(void) {
   test_train_owner_del();
   test_train_part_set_del();
   test_train_part_data();
+  test_info_power_req();
+  test_info_power();
+  test_info_tse_stats();
+  test_info_loco();
+  test_info_bidi();
+  test_info_modul();
+  test_info_config();
+  test_info_zack();
+  test_info_config_docu();
+  test_info_time_diff_cfg();
   return fails != 0;
 }

@@ -51,8 +51,30 @@ The spec text for this group is the same in 4.42 and 4.44.
 | [0x05.0x09] Part Data | Type u16 DB5-6; types 0x0002 owner NId, 0x0003 owner train number, 0x0010 reversed, 0x0011 speed, 0x10nn functions (not implemented) | Type u8 DB5; DB6 = 0 in Z_REQ (so DB5-6 still reads as u16 type), DB6 = owner_num for type 0x02 in other modes. Types 0x02 owner (NId + owner_num), 0x04 code, 0x10 reversed (value bit 0), 0x11 speed; no type 0x03. Reply value 0xFFFF = failed | MX10, MX32, MX33 |
 | [0x05.0x0F] Part Delete | DLC 6: CMD DB5-6 = 0, ACK DB5-6 State u16 | DLC 8, same layout as Part Set; reply state 0 = done, 0xFF = failed | MX10, MX32, MX33 |
 
+## Group 0x08 Info / Config
+
+| Frame | Spec | Gluon | Follows |
+|---|---|---|---|
+| [0x08.0x00] Power Info, status | bit 3 power supply; mode 1 SSP, 2 service, 4 decoder update, 5 sound; bit 10 ZACK, 11 RailCom, 12 mfx | bit 3 overtemperature; mode 1 SSP0, 2 SSPE, 4 service, 5 update, 6 sound, 8 error, 9 error in service mode; bit 8 RailCom; no ZACK / mfx bit | MX10 (StEin sends 0) |
+| [0x08.0x00] Power Info, pin and units | pin 1 = track 1, 2 = track 2, 3.. = booster | **open**: pin raw. StEin uses the Z_REQ pin as the index of its current channel and echoes it in the reply; the voltage is module-wide. MX10 (TRACKS=2) reads the Z_REQ pin 0-based and replies index + 1. Voltage and current raw, unit open: StEin current mA, voltage overflows (mV * 1000); MX10 mV and mA in both builds (TRACKS=1 and 2) | StEin, MX10 |
+| [0x08.0x02] Track Signal Statistics | not in spec | DLC 8: nid, type, tx_count, rx_count per second; type 0 = DCC / BiDi. Z_EVT every second; Z_REQ not answered | MX10 |
+| [0x08.0x04] Loco Info | DLC 6; Z_ACK answers Vehicle Active | DLC 8, DB7-8 = 0; parse takes DLC 6. Sent as Z_EVT after Vehicle Active; Z_REQ not answered on CAN | MX10 |
+| [0x08.0x05] BiDi Info, request | DLC 4 (fields need 6); table shows cmd 0x04 | Z_REQ DLC 6: src_nid, nid, type | MX10 |
+| [0x08.0x05] BiDi Info, reply | DataH / DataL; level type 0x0400 | data u32; level 0x0400 + container 0..11; no value = 0xFFFFFFFF. **open**: MX32 reads DB5-6 only, so tilt / curve loses its upper half | MX10 |
+| [0x08.0x06] ZACK Info | Z_ACK DLC 6; table shows cmd 0x04 | DLC 6 in every mode; types 0x0100 scan, 0x0200 loco. No device sends it | MX33 |
+| [0x08.0x08] Module Info, types not in spec | – | 18 / 19 HW / SW version of the central's radio module, 128 IP address, 200 run time (MX10); 101 module mode, 800 options, 801 / 802 outputs, 811 inputs (MX32 requests and decodes them; no sender found) | MX10, MX32 |
+| [0x08.0x08] Module Info, radio counts (types 12, 13) | bytes 1-2 master tick, bytes 3-4 count | count in bits 0-15. **open**: no sender found | MX32 |
+| [0x08.0x08] Module Info, modes | Z_REQ DLC 4, Z_CMD and Z_ACK DLC 8 | also Z_EVT (type 20 when the module number changes); parse takes a DLC 6 form: type, value, module = sender | StEin, MX32, MX33 |
+| [0x08.0x08] Module Info, types | type 100: 0x9001 / 0x9002 StEin | type 100: 0x9003 StEin, 0x9013 StEin light. Add-on value: type << 16, current << 8, count | StEin |
+| [0x08.0x08] Module Info, clock date / time (types 5, 6) | type 6: hour, minute, second, 0 (bytes) | same. **open**: write mode: MX10, MX32 and MX33 take Z_CMD; StEin takes Z_ACK only and answers a Z_CMD with Interface Error READONLY. Type 6 format: MX33 replies `__tTime` (ms 12 bit, second << 12, minute << 18, hour << 24); MX32 and MX33 decode `__tTime`; MX10, MX32 and MX33 read a Z_CMD time as `__tTime`; MX10 on LAN reads a Z_CMD second at bit 10 | StEin, MX10, MX32 |
+| [0x08.0x08] Module Info, active config | 0x0201..0x0203 | same. **open**: MX33 defines 901..903; no code uses them | StEin, MX10, MX32 |
+| [0x08.0x08] Module Info, unknown type | not given | **open**, not part of the layout: StEin sends Interface Error NOTIMPLEM, MX10 value 0, MX32 and MX33 value 0xFFFFFFFF | – |
+| [0x08.0x0C] Module Config Docu | text only, no table | DLC 8 in every mode: nid, cmd u16, tag u32; cmd 0x0001 = next tag; tag 0, 0xFFFFFFFF or a repeated tag ends the list. **open**: no device in the sources answers on CAN | MX32, MX33 |
+| [0x08.0x10]..[0x08.0x14] Signal config | tables show group 0x07, 0x14 shows cmd 0x13 | not implemented, no device uses them. MX10 defines 0x10 / 0x11 for debug; no code uses them | – |
+
 ## Group 0x0A Network
 
 | Frame | Spec | Gluon | Follows |
 |---|---|---|---|
 | [0x0A.0x00] Ping | Z_REQ, Z_EVT | also Z_ACK answering a Z_REQ | StEin |
+| [0x0A.0x0F] Interface Error | DB3 group, DB4 cmd | same | Spec; StEin sends DB3 cmd, DB4 group |
