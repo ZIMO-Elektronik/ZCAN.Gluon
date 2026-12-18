@@ -55,8 +55,8 @@ typedef enum {
   ZCAN_INFO_SW_VERSION = 2, /**< major << 24 | minor << 16 | build */
   ZCAN_INFO_BUILD_DATE = 3, /**< year << 16 | month << 8 | day */
   ZCAN_INFO_BUILD_TIME = 4, /**< hour << 24 | minute << 16 | second << 8 */
-  ZCAN_INFO_CLOCK_DATE = 5, /**< as ZCAN_INFO_BUILD_DATE; writable */
-  ZCAN_INFO_CLOCK_TIME = 6, /**< as ZCAN_INFO_BUILD_TIME; writable */
+  ZCAN_INFO_CLOCK_DATE = 5, /**< as ZCAN_INFO_BUILD_DATE */
+  ZCAN_INFO_CLOCK_TIME = 6, /**< as ZCAN_INFO_BUILD_TIME */
   ZCAN_INFO_RADIO_HW_VERSION = 8, /**< radio module, as ZCAN_INFO_HW_VERSION */
   ZCAN_INFO_RADIO_SW_VERSION = 9, /**< radio module, as ZCAN_INFO_SW_VERSION */
   ZCAN_INFO_RADIO_CHANNEL = 10,   /**< radio channel of the central */
@@ -105,7 +105,7 @@ typedef enum {
   ZCAN_INFO_BIDI_TILT_CURVE = 0x0101, /**< packed, raw */
   ZCAN_INFO_BIDI_CV = 0x0200,
   ZCAN_INFO_BIDI_QOS = 0x0300,       /**< quality of service */
-  ZCAN_INFO_BIDI_LEVEL = 0x0400,     /**< fill level %, + container 0..4 */
+  ZCAN_INFO_BIDI_LEVEL = 0x0400,     /**< fill level %, + container 0..11 */
   ZCAN_INFO_BIDI_DIRECTION = 0x0800, /**< direction byte, raw */
   ZCAN_INFO_BIDI_TRACK_U = 0x1000,   /**< track voltage, 100 mV */
   ZCAN_INFO_BIDI_ALARM = 0x1100,     /**< zcan_info_bidi_alarm_bits */
