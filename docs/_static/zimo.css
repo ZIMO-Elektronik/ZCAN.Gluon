@@ -75,16 +75,58 @@ a:hover { color: #e00000; }
 .rst-content pre, .highlight { background: #ffffe8 !important; border-color: #c8d4e8; }
 
 /* collapsed Gluon code under a spec frame heading (added by conf.py) */
-details.gluon-code { margin: 0 0 12px; border: 1px solid #c8d4e8; background: #ffffe8; }
-details.gluon-code > summary {
+details.gluon-code, details.gluon-types-inline {
+  margin: 0 0 12px;
+  border: 1px solid #c8d4e8;
+  background: #ffffe8;
+}
+details.gluon-code > summary, details.gluon-types-inline > summary {
   cursor: pointer;
   padding: 2px 8px;
   font-size: 85%;
   font-style: italic;
   color: #2a5aa0;
 }
-details.gluon-code[open] > summary { border-bottom: 1px solid #c8d4e8; }
-details.gluon-code div[class^="highlight"] { margin: 0; border: none; }
+details.gluon-code[open] > summary,
+details.gluon-types-inline[open] > summary { border-bottom: 1px solid #c8d4e8; }
+details.gluon-code div[class^="highlight"],
+details.gluon-types-inline div[class^="highlight"] { margin: 0; border: none; }
+
+/* typedefs of a frame: a panel right of the text that stays in view while the
+   reader is inside the frame's section. Wide screens only, so the text column
+   keeps its 856 px; narrow screens get the collapsed "Gluon types" block. */
+aside.gluon-types { display: none; }
+@media (min-width: 1821px) {
+  .wy-nav-content:has(aside.gluon-types) { max-width: 1506px; padding-right: calc(3.236em + 546px); }
+  .rst-content section:has(> aside.gluon-types) { position: relative; }
+  aside.gluon-types {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% + 130px); /* 0x01.0x02 bit table: 961 px, 105 px past the column */
+    width: 410px;
+  }
+  aside.gluon-types > div {
+    position: sticky;
+    top: 12px;
+    max-height: min(calc(100vh - 24px), 100%); /* never past its section */
+    overflow: auto;
+    margin: 0;
+    border: 1px solid #c8d4e8;
+    font-size: 80%;
+  }
+  aside.gluon-types > div::before {
+    content: "Gluon types";
+    display: block;
+    padding: 2px 8px;
+    border-bottom: 1px solid #c8d4e8;
+    font-style: italic;
+    color: #2a5aa0;
+  }
+  .rst-content aside.gluon-types pre { border: none; white-space: pre-wrap; } /* no cut-off comments */
+  aside.gluon-types ~ details.gluon-types-inline { display: none; }
+}
 .rst-content code.literal { color: #c00000; background: #fff; border-color: #c8d4e8; }
 
 /* API signatures (breathe) */
