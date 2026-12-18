@@ -8,7 +8,7 @@
 #include "zcan_net.h"
 
 /**
- * @brief Build a ping request message
+ * @brief [0x0A.0x00] Build a ping request message
  *
  * @param m
  * @param own_nid
@@ -21,7 +21,7 @@ void zcan_net_ping_req_build(zcan_msg* m,
   zcan_put_u16(m, p->nid); // DB1-2
 }
 /**
- * @brief Parse a ping request message
+ * @brief [0x0A.0x00] Parse a ping request message
  *
  * @param m
  * @param p
@@ -36,7 +36,7 @@ bool zcan_net_ping_req_parse(zcan_msg const* m, zcan_net_ping_req* p) {
   return r.ok;
 }
 /**
- * @brief Build a ping event message
+ * @brief [0x0A.0x00] Build a ping event message
  *
  * @param m
  * @param own_nid
@@ -53,7 +53,7 @@ void zcan_net_ping_evt_build(zcan_msg* m,
   zcan_put_u16(m, p->session);    // DB7-8
 }
 /**
- * @brief Parse a ping event message
+ * @brief [0x0A.0x00] Parse a ping event message
  *
  * @param m
  * @param p
@@ -72,7 +72,7 @@ bool zcan_net_ping_evt_parse(zcan_msg const* m, zcan_net_ping_evt* p) {
   return r.ok;
 }
 /**
- * @brief Build an interface error message
+ * @brief [0x0A.0x0F] Build an interface error message
  *
  * @param m
  * @param own_nid
@@ -88,7 +88,7 @@ void zcan_net_interface_error_build(zcan_msg* m,
   zcan_put_u32(m, p->value); // DB5-8
 }
 /**
- * @brief Parse an interface error message
+ * @brief [0x0A.0x0F] Parse an interface error message
  *
  * @param m
  * @param p
@@ -111,7 +111,7 @@ bool zcan_net_interface_error_parse(zcan_msg const* m,
 // group is cast: it may hold unnamed values from the bus, and IAR warns on
 // mixing enum and integer types
 /**
- * @brief Build an interface error reply message.
+ * @brief [0x0A.0x0F] Build an interface error reply message
  *
  * @param m
  * @param own_nid
