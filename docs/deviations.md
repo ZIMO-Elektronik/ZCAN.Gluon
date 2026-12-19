@@ -7,7 +7,8 @@ Frames where Gluon follows a device implementation instead of the ZCAN spec
 
 | Frame | Spec | Gluon | Follows |
 |---|---|---|---|
-| [0x00.0x00] State, power off | OFF = 4 | **open**: header still has OFF = 4. On CAN devices send 13 (4 is the LAN value); also 11 MinU, 12 ProgMaxI | StEin, MX10 |
+| [0x00.0x00] State, power off | OFF = 4 | OFF = 13, OFF_LAN = 4. MX32 and MX33 send 13; MX10 acts on 1, 2, 3 and 13 only; StEin accepts 1 and 13 in a Z_CMD (other modes: BAD_PARAM) and answers a Z_REQ with 4 for an off section. **open**: 11 MinU, 12 ProgMaxI not named | MX10, MX32, MX33, StEin |
+| [0x00.0x04] Power Source | Z_CMD asks, Z_EVT / Z_ACK report; modes 0x00, 0x01, 0x02 | adds 0x10 RailCom off, 0x11 RailCom on (Z_EVT). Mode 0x02 has two names: AUX_OFF (12V/32V off) and BUS_OFF (CAN bus off, update mode). No device answers a Z_CMD: MX10, MX32 and MX33 handle Z_EVT / Z_ACK only, StEin answers NOTIMPLEM. **open**: which meaning of 0x02 holds | MX10, MX32, MX33, StEin |
 | [0x00.0x10] System Error | Z_EVT only | any mode | StEin sends Z_ACK |
 
 ## Group 0x01 Accessory
@@ -23,8 +24,8 @@ Frames where Gluon follows a device implementation instead of the ZCAN spec
 | Frame | Spec | Gluon | Follows |
 |---|---|---|---|
 | [0x02.0x00] State reply | DB3-4 flags, DB5-6 CtrlNId, DB7-8 CtrlTick; second layout speed/F0-15/F16-31 | DB3 train, DB4-5 flags (raw), DB6 ctrl_sec (256 ms), DB7-8 ctrl_nid; no second layout | MX10, TS |
-| [0x02.0x01] Mode | DLC 5 | DLC 8, DB6-7 train_nid; parse takes DLC 5 | MX10 CAN |
-| [0x02.0x02] Speed | CMD DLC 6 | DLC 8, DB7-8 master_nid; parse takes DLC 6 and 4 | MX10 CAN |
+| [0x02.0x01] Mode | DLC 5 | DLC 8, DB6-7 train_nid; parse takes DLC 5. MX10 reads DB1-5 of a Z_CMD and ignores train_nid | MX10 CAN |
+| [0x02.0x02] Speed | CMD DLC 6 | DLC 8, DB7-8 master_nid; parse takes DLC 6 and 4. MX10 reads DB1-4 of a Z_CMD and ignores div and master_nid | MX10 CAN |
 | [0x02.0x02] Speed word bits 13 / 14 | shunting / manual (appendix) | not named; set via Sx 2 / Sx 1 | MX10 |
 | [0x02.0x03] Fx states | DLC 6, F0 = DB3 bit 7 | DLC 8 + master_nid, F0 = DB3 bit 0; parse takes DLC 6 | MX10, MX33, TS |
 | [0x02.0x05] Sx 3 east/west | 0 / 1 / 2 | **open**: MX33 also sends 3 (init) and bit 2 = inverse | MX33 |
@@ -32,8 +33,8 @@ Frames where Gluon follows a device implementation instead of the ZCAN spec
 | [0x02.0x0C] Vendor UId | not in spec | nid, vendor, uid; DLC 8 in every mode | MX10 |
 | [0x02.0x10] Active modes | 0x00, 0x01, 0x10, 0xAA, 0xD1 | adds 0x08 LAN, 0x55 net ack | MX10 |
 | [0x02.0x11] Recall | Z_ACK | Z_CMD | MX10, MX33, TS |
-| [0x02.0x12] Last Controller reply | Z_CMD | any mode but Z_REQ | MX10 sends Z_ACK |
-| [0x02.0x14] Delete | DLC 4 (fields need 8 / 6) | Z_CMD DLC 8 with check, replies DLC 6; error codes 0xFF01, 0xFF12, 0xFF13 | MX33, Arduino defines |
+| [0x02.0x12] Last Controller reply | Z_CMD | any mode but Z_REQ. MX10 sends Z_ACK with type 0 (for vehicles from XNet, Z10, RoCo LAN) and does not answer a Z_REQ | MX10 sends Z_ACK |
+| [0x02.0x14] Delete | DLC 4 (fields need 8 / 6) | Z_CMD DLC 8 with check, replies DLC 6; error codes 0xFF01, 0xFF12, 0xFF13. **open**: no CAN firmware handles it: MX10 has no table row, the MX33 Z_CMD handler is empty; MX33 sends the Z_CMD | MX33 (sender), Arduino defines |
 | [0x02.0x20] State X | not in spec | Z_REQ DLC 2 | MX10 |
 
 ## Group 0x05 Train

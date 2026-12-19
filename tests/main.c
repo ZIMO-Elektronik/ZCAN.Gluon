@@ -341,7 +341,7 @@ static void test_sys_state(void) {
   zcan_msg m;
   zcan_sys_state const cmd = {0xD123u, 0x81u, ZCAN_SYS_POWER_OFF};
   zcan_sys_state_build(&m, 0xC0C2u, Z_CMD, &cmd);
-  uint8_t const wire[4] = {0x23, 0xD1, 0x81, 0x04};
+  uint8_t const wire[4] = {0x23, 0xD1, 0x81, 0x0D};
   CHECK(m.group == ZCAN_GRP_SYSTEM && m.cmd == ZCAN_SYS_STATE &&
         m.mode == Z_CMD && m.nid == 0xC0C2u);
   CHECK(m.len == 4 && memcmp(m.data, wire, sizeof wire) == 0);
@@ -355,7 +355,7 @@ static void test_sys_state(void) {
   // REQ has no mode byte: DLC 3, and parse must not read the stale DB4
   zcan_sys_state_build(&m, 0xC0C2u, Z_REQ, &cmd);
   CHECK(m.mode == Z_REQ && m.len == 3 && memcmp(m.data, wire, 3) == 0);
-  m.data[3] = 0x04u;
+  m.data[3] = 0x0Du;
   CHECK(zcan_sys_state_parse(&m, &s) && s.pin == 0x81u && s.mode == 0);
 
   m.cmd = ZCAN_SYS_RESET;

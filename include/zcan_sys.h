@@ -20,14 +20,14 @@ typedef enum {
 
 /** Power modes of zcan_sys_state::mode */
 typedef enum {
-  ZCAN_SYS_POWER_PENDING = 0,     /**< ACK only: change still settling */
-  ZCAN_SYS_POWER_ON = 1,          /**< normal operation */
-  ZCAN_SYS_POWER_SSP0 = 2,        /**< collective stop, speed step 0 */
-  ZCAN_SYS_POWER_SSPE = 3,        /**< emergency collective stop */
-  ZCAN_SYS_POWER_OFF = 4,         /**< off, as in spec; MX10 uses it on LAN only */
-  ZCAN_SYS_POWER_SERVICE = 5,     /**< service mode */
+  ZCAN_SYS_POWER_PENDING = 0, /**< ACK only: change still settling */
+  ZCAN_SYS_POWER_ON = 1,      /**< normal operation */
+  ZCAN_SYS_POWER_SSP0 = 2,    /**< collective stop, speed step 0 */
+  ZCAN_SYS_POWER_SSPE = 3,    /**< emergency collective stop */
+  ZCAN_SYS_POWER_OFF_LAN = 4, /**< off on LAN; also the answer to a Z_REQ */
+  ZCAN_SYS_POWER_SERVICE = 5, /**< service mode */
   ZCAN_SYS_POWER_OVERCURRENT = 10, /**< overcurrent */
-  ZCAN_SYS_POWER_OFF_CAN = 13     /**< off on CAN (MX10, Stein); not in spec */
+  ZCAN_SYS_POWER_OFF = 13          /**< off */
 } zcan_sys_power;
 
 /** Reset codes of zcan_sys_reset::code */
@@ -38,10 +38,13 @@ typedef enum {
 
 /** Power source modes of zcan_sys_power_source::mode */
 typedef enum {
-  ZCAN_SYS_SOURCE_MAINS = 0x00,       /**< mains supply, normal; on request */
+  ZCAN_SYS_SOURCE_MAINS = 0x00,       /**< mains supply, normal */
   ZCAN_SYS_SOURCE_POWER_DOWN = 0x01,  /**< supply off, communication stops */
   ZCAN_SYS_SOURCE_AUX_OFF = 0x02,     /**< 12V/32V off: overheat/overcurrent */
-  ZCAN_SYS_SOURCE_LOW_BATTERY = 0x31, /**< MX32/MX33 low battery */
+  ZCAN_SYS_SOURCE_BUS_OFF = 0x02,     /**< CAN bus off: update mode */
+  ZCAN_SYS_SOURCE_RAILCOM_OFF = 0x10, /**< RailCom switched off */
+  ZCAN_SYS_SOURCE_RAILCOM_ON = 0x11,  /**< RailCom switched on */
+  ZCAN_SYS_SOURCE_LOW_BATTERY = 0x31, /**< low battery */
 } zcan_sys_source;
 
 /**
@@ -62,8 +65,9 @@ typedef struct {
 } zcan_sys_reset;
 
 /**
- * System Power Source [0x00.0x04]. Z_CMD asks (DLC 2, no mode), Z_EVT and
- * Z_ACK report (DLC 3; may carry more bytes, which parse ignores).
+ * System Power Source [0x00.0x04]. Z_EVT and Z_ACK report (DLC 3; may carry
+ * more bytes, which parse ignores). Z_CMD asks (DLC 2, no mode), but on CAN
+ * no device answers it.
  */
 typedef struct {
   uint16_t nid; /**< system NId */
