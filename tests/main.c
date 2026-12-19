@@ -171,8 +171,7 @@ static void test_net_ping(void) {
   m.mode = Z_CMD; // CMD does not exist for ping
   CHECK(!zcan_net_ping_evt_parse(&m, &e));
 
-  // Ping answer as StEin sends it (stmF4canl.c CANL_Network): own UID,
-  // device type, module number, mode ACK
+  // Ping answer: own UID, device type, module number, mode ACK
   zcan_net_ping_evt const ack = {0xCAFE0102u, 0x0011u, 0x0005u};
   zcan_net_ping_evt_build(&m, 0xD005u, Z_ACK, &ack);
   uint8_t const ack_wire[8] = {0x02, 0x01, 0xFE, 0xCA, 0x11, 0x00, 0x05, 0x00};
@@ -192,6 +191,15 @@ static void test_net_ping(void) {
   zcan_net_ping_req q = {0};
   CHECK(zcan_net_ping_req_parse(&m, &q) && q.nid == 0xC0C2u);
   CHECK(!zcan_net_ping_evt_parse(&m, &e)); // REQ is not an EVT
+  m.mode = Z_CMD;                          // CMD form of the request
+  q.nid = 0;
+  CHECK(zcan_net_ping_req_parse(&m, &q) && q.nid == 0xC0C2u);
+
+  // DLC 0 form: all fields 0
+  zcan_msg_init(&m, ZCAN_GRP_NETWORK, ZCAN_NET_PING, Z_EVT, 0xC201u);
+  e = (zcan_net_ping_evt){1, 1, 1};
+  CHECK(zcan_net_ping_evt_parse(&m, &e));
+  CHECK(e.master_uid == 0 && e.type == 0 && e.session == 0);
 }
 
 // Reply puts the rejected frame's group into DB3 and cmd into DB4
@@ -212,6 +220,120 @@ static void test_net_interface_error_reply(void) {
         e.value == 0x12345678u);
   m.len = 7;
   CHECK(!zcan_net_interface_error_parse(&m, &e));
+
+  // In place: the received frame becomes the answer
+  zcan_msg_init(&m, ZCAN_GRP_ACCESSORY, 0x06u, Z_CMD, 0xC0C2u);
+  zcan_net_interface_error_reply(&m, 0xD123u, &m, 0x12345678u);
+  CHECK(m.len == 8 && memcmp(m.data, wire, sizeof wire) == 0);
+  m.mode = Z_EVT; // EVT carries the same layout
+  CHECK(zcan_net_interface_error_parse(&m, &e));
+  m.mode = Z_CMD;
+  CHECK(!zcan_net_interface_error_parse(&m, &e));
+
+  // A DLC 4 frame (NId, counter) on this cmd is not an interface error
+  zcan_msg_init(&m, ZCAN_GRP_NETWORK, ZCAN_NET_INTERFACE_ERROR, Z_ACK, 0xC000u);
+  zcan_put_u16(&m, 0xC301u);
+  zcan_put_u16(&m, 0x0007u);
+  CHECK(!zcan_net_interface_error_parse(&m, &e));
+  CHECK(!zcan_net_interface_error_cmd_first_parse(&m, &e));
+}
+
+// DB3 cmd, DB4 group; Z_EVT build
+static void test_net_interface_error_cmd_first(void) {
+  zcan_net_interface_error const err = {0xD005u, 0x01u, 0x05u, 0x0000FFFFu};
+  zcan_msg m;
+  zcan_net_interface_error_cmd_first_build(&m, 0xD005u, Z_ACK, &err);
+  uint8_t const wire[8] = {0x05, 0xD0, 0x05, 0x01, 0xFF, 0xFF, 0x00, 0x00};
+  CHECK(m.mode == Z_ACK && m.len == 8);
+  CHECK(memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_net_interface_error e = {0, 0, 0, 0};
+  CHECK(zcan_net_interface_error_cmd_first_parse(&m, &e));
+  CHECK(e.nid == 0xD005u && e.group == 0x01u && e.cmd == 0x05u &&
+        e.value == 0x0000FFFFu);
+  CHECK(zcan_net_interface_error_parse(&m, &e)); // same bytes, other order
+  CHECK(e.group == 0x05u && e.cmd == 0x01u);
+
+  zcan_net_interface_error_build(&m, 0xC301u, Z_EVT, &err);
+  CHECK(m.mode == Z_EVT && m.data[2] == 0x01u && m.data[3] == 0x05u);
+  CHECK(zcan_net_interface_error_parse(&m, &e) && e.group == 0x01u);
+}
+
+static void test_net_test(void) {
+  zcan_msg m;
+  zcan_net_test const cmd = {0xC0C2u, 0x0304u, 0x08070605u};
+  zcan_net_test_build(&m, 0xC301u, Z_CMD, &cmd);
+  uint8_t const wire[8] = {0xC2, 0xC0, 0x04, 0x03, 0x05, 0x06, 0x07, 0x08};
+  CHECK(m.group == ZCAN_GRP_NETWORK && m.cmd == ZCAN_NET_TEST &&
+        m.mode == Z_CMD && m.nid == 0xC301u);
+  CHECK(m.len == 8);
+  CHECK(memcmp(m.data, wire, sizeof wire) == 0);
+
+  zcan_net_test t = {0, 0, 0};
+  CHECK(zcan_net_test_parse(&m, &t));
+  CHECK(t.nid == 0xC0C2u && t.counter == 0x0304u && t.timestamp == 0x08070605u);
+
+  zcan_net_test const ack = {0xC301u, 0x0304u, 0x08070605u};
+  zcan_net_test_build(&m, 0xC0C2u, Z_ACK, &ack);
+  t = (zcan_net_test){0, 0, 0};
+  CHECK(zcan_net_test_parse(&m, &t) && t.nid == 0xC301u && m.mode == Z_ACK);
+
+  m.len = 7;
+  CHECK(!zcan_net_test_parse(&m, &t));
+  m.len = 8;
+  m.mode = Z_REQ;
+  CHECK(!zcan_net_test_parse(&m, &t));
+  m.mode = Z_EVT;
+  CHECK(!zcan_net_test_parse(&m, &t));
+
+  // Short answer: [0x0A.0x0F] Z_ACK, DLC 4, no timestamp
+  zcan_msg_init(&m, ZCAN_GRP_NETWORK, ZCAN_NET_INTERFACE_ERROR, Z_ACK, 0xC000u);
+  zcan_put_u16(&m, 0xC301u);
+  zcan_put_u16(&m, 0x0007u);
+  t = (zcan_net_test){0, 0, 1};
+  CHECK(zcan_net_test_parse(&m, &t));
+  CHECK(t.nid == 0xC301u && t.counter == 0x0007u && t.timestamp == 0);
+  m.mode = Z_EVT;
+  CHECK(!zcan_net_test_parse(&m, &t));
+  m.mode = Z_ACK;
+  zcan_put_u32(&m, 0u); // DLC 8 on 0x0F is an interface error
+  CHECK(!zcan_net_test_parse(&m, &t));
+}
+
+static void test_net_option(void) {
+  zcan_msg m;
+  zcan_net_option_req const req = {0xC000u, ZCAN_NET_OPTION_APP_CODE};
+  zcan_net_option_req_build(&m, 0xC201u, &req);
+  uint8_t const req_wire[4] = {0x00, 0xC0, 0x01, 0x00};
+  CHECK(m.group == ZCAN_GRP_NETWORK && m.cmd == ZCAN_NET_OPTION &&
+        m.mode == Z_REQ && m.nid == 0xC201u);
+  CHECK(m.len == 4);
+  CHECK(memcmp(m.data, req_wire, sizeof req_wire) == 0);
+  zcan_net_option_req q = {0, 0};
+  CHECK(zcan_net_option_req_parse(&m, &q));
+  CHECK(q.nid == 0xC000u && q.type == ZCAN_NET_OPTION_APP_CODE);
+  zcan_net_option o = {0, 0, 0};
+  CHECK(!zcan_net_option_parse(&m, &o)); // REQ is not a CMD
+  m.len = 3;
+  CHECK(!zcan_net_option_req_parse(&m, &q));
+
+  zcan_net_option const cmd = {0xC000u, ZCAN_NET_OPTION_BASE, 0x04030201u};
+  zcan_net_option_build(&m, 0xC201u, Z_CMD, &cmd);
+  uint8_t const wire[8] = {0x00, 0xC0, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04};
+  CHECK(m.mode == Z_CMD && m.len == 8);
+  CHECK(memcmp(m.data, wire, sizeof wire) == 0);
+  CHECK(zcan_net_option_parse(&m, &o));
+  CHECK(o.nid == 0xC000u && o.type == ZCAN_NET_OPTION_BASE &&
+        o.value == 0x04030201u);
+  CHECK(!zcan_net_option_req_parse(&m, &q)); // CMD is not a REQ
+
+  m.len = 6; // DLC 6 form: value u16 in DB5-6
+  CHECK(zcan_net_option_parse(&m, &o) && o.value == 0x0201u);
+  m.len = 5;
+  CHECK(!zcan_net_option_parse(&m, &o));
+  m.len = 8;
+  m.mode = Z_EVT;
+  CHECK(!zcan_net_option_parse(&m, &o));
 }
 
 // System group [0x00] against bytes worked out by hand from spec 4.41
@@ -1159,6 +1281,9 @@ int main(void) {
   test_msg_is();
   test_net_ping();
   test_net_interface_error_reply();
+  test_net_interface_error_cmd_first();
+  test_net_test();
+  test_net_option();
   test_sys_state();
   test_sys_reset();
   test_sys_error();
