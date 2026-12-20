@@ -134,6 +134,18 @@ void zcan_put_u32(zcan_msg* m, uint32_t v) {
   zcan_set_u32(m->data + m->len, v);
   m->len += sizeof v;
 }
+
+/**
+ * @brief append 24 bit, the low 3 bytes of v
+ *
+ * @param m
+ * @param v
+ */
+void zcan_put_u24(zcan_msg* m, uint32_t v) {
+  if (m->len + 3u > sizeof m->data) return;
+  zcan_put_u16(m, (uint16_t)v);
+  zcan_put_u8(m, (uint8_t)(v >> 16));
+}
 /**
  * @brief init reader
  *
@@ -194,4 +206,16 @@ uint32_t zcan_read_u32(zcan_reader* r) {
   v = zcan_get_u32(r->m->data + r->pos);
   r->pos += sizeof v;
   return v;
+}
+
+/**
+ * @brief read 24 bit
+ *
+ * @param r
+ * @return uint32_t
+ */
+uint32_t zcan_read_u24(zcan_reader* r) {
+  uint32_t const low = zcan_read_u16(r);
+  uint32_t const high = zcan_read_u8(r);
+  return r->ok ? low | high << 16 : 0;
 }

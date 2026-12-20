@@ -1271,6 +1271,335 @@ static void test_info_time_diff_cfg(void) {
         p.mode == ZCAN_INFO_TD_NONE && p.pin[0] == ZCAN_INFO_TD_NONE);
 }
 
+static void test_put_read_u24(void) {
+  zcan_msg m;
+  zcan_msg_init(&m, ZCAN_GRP_TSE, 0, Z_CMD, 0);
+  zcan_put_u24(&m, 0xAB332211u); // top byte dropped
+  uint8_t const wire[3] = {0x11, 0x22, 0x33};
+  CHECK(m.len == 3 && memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_reader r = zcan_reader_init(&m);
+  CHECK(zcan_read_u24(&r) == 0x332211u && r.ok);
+  CHECK(zcan_read_u24(&r) == 0 && !r.ok);
+  m.len = 7; // 2 free bytes: put must not write a partial value
+  zcan_put_u24(&m, 0x665544u);
+  CHECK(m.len == 7);
+}
+
+static zcan_msg
+tse_rx(uint8_t cmd, zcan_mode mode, uint8_t const* bytes, uint8_t len) {
+  zcan_msg m;
+  zcan_msg_init(&m, ZCAN_GRP_TSE, cmd, mode, 0xC000u);
+  memcpy(m.data, bytes, len);
+  m.len = len;
+  return m;
+}
+
+static void test_tse_mode(void) {
+  zcan_msg m;
+  zcan_tse_mode const rq = {0xC000u, 0x01u, 0, 0, 0};
+  zcan_tse_mode_build(&m, 0xC0C2u, Z_REQ, &rq);
+  uint8_t const req[3] = {0x00, 0xC0, 0x01};
+  CHECK(m.cmd == ZCAN_TSE_MODE && m.len == 3 && memcmp(m.data, req, 3) == 0);
+  zcan_tse_mode p = {1, 1, 1, 1, 1};
+  CHECK(zcan_tse_mode_parse(&m, &p) && p.nid == 0xC000u && p.pin == 1 &&
+        p.mode == 0 && p.voltage == 0 && p.current == 0);
+  zcan_tse_mode const ack = {
+    0xC0C2u, 0x01u, ZCAN_INFO_POWER_SERVICE, 0x2EE0u, 0x01F4u};
+  zcan_tse_mode_build(&m, 0xC000u, Z_ACK, &ack);
+  uint8_t const wire[8] = {0xC2, 0xC0, 0x01, 0x04, 0xE0, 0x2E, 0xF4, 0x01};
+  CHECK(m.len == 8 && memcmp(m.data, wire, sizeof wire) == 0);
+  CHECK(zcan_tse_mode_parse(&m, &p) && p.nid == 0xC0C2u &&
+        p.mode == ZCAN_INFO_POWER_SERVICE && p.voltage == 12000u &&
+        p.current == 500u);
+  m.len = 4; // spec Z_CMD form
+  CHECK(zcan_tse_mode_parse(&m, &p) && p.mode == ZCAN_INFO_POWER_SERVICE &&
+        p.voltage == 0 && p.current == 0);
+  m.len = 3;
+  CHECK(!zcan_tse_mode_parse(&m, &p));
+}
+
+static void test_tse_info(void) {
+  zcan_msg m;
+  zcan_tse_info const in = {0x0211u, 0x030201u, ZCAN_TSE_INFO_BUSY0};
+  zcan_tse_info_build(&m, 0xC000u, Z_EVT, &in);
+  uint8_t const wire[8] = {0x11, 0x02, 0x01, 0x02, 0x03, 0x00, 0x82, 0x00};
+  CHECK(m.cmd == ZCAN_TSE_INFO && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_info p = {0, 0, 0};
+  CHECK(zcan_tse_info_parse(&m, &p) && p.nid == 0x0211u &&
+        p.cfg_num == 0x030201u && p.code == ZCAN_TSE_INFO_BUSY0);
+  // sent-packet code carries a counter in the low bits
+  uint8_t const sent[8] = {0x11, 0x02, 0x08, 0x00, 0x00, 0x03, 0x42, 0x00};
+  m = tse_rx(ZCAN_TSE_INFO, Z_EVT, sent, 8);
+  CHECK(zcan_tse_info_parse(&m, &p) &&
+        (p.code & 0xFF00u) == ZCAN_TSE_INFO_SENT_WRITE && (p.code & 0xFF) == 3);
+  // reset code carries a reference byte; bits 0, 1, 5 stay set
+  uint8_t const reset[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x37, 0x10, 0x00};
+  m = tse_rx(ZCAN_TSE_INFO, Z_ACK, reset, 8);
+  CHECK(zcan_tse_info_parse(&m, &p) &&
+        (p.code & 0xF023u) == ZCAN_TSE_INFO_RESET);
+  m.len = 6;
+  CHECK(!zcan_tse_info_parse(&m, &p));
+}
+
+static void test_tse_clear(void) {
+  zcan_msg m;
+  zcan_tse_clear const cl = {0xC000u, 0x0211u, ZCAN_TSE_CLEAR_ALL};
+  zcan_tse_clear_build(&m, 0xC0C2u, Z_CMD, &cl);
+  uint8_t const wire[6] = {0x00, 0xC0, 0x11, 0x02, 0x00, 0x10};
+  CHECK(m.cmd == ZCAN_TSE_CLEAR && m.len == 6 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_clear p = {0, 0, 0};
+  CHECK(zcan_tse_clear_parse(&m, &p) && p.obj_nid == 0xC000u &&
+        p.nid == 0x0211u && p.options == ZCAN_TSE_CLEAR_ALL);
+  m.len = 4;
+  CHECK(!zcan_tse_clear_parse(&m, &p));
+}
+
+static void test_tse_write_bit(void) {
+  zcan_msg m;
+  zcan_tse_write_bit const wb = {0xC000u, 0x0211u, 29u, 5u, 1u};
+  zcan_tse_write_bit_build(&m, 0xC0C2u, Z_CMD, &wb);
+  uint8_t const wire[8] = {0x00, 0xC0, 0x11, 0x02, 0x1D, 0x00, 0x00, 0x15};
+  CHECK(m.cmd == ZCAN_TSE_WRITE_BIT && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_write_bit p = {0, 0, 0, 0, 0};
+  CHECK(zcan_tse_write_bit_parse(&m, &p) && p.nid == 0x0211u &&
+        p.cfg_num == 29u && p.bit == 5 && p.value == 1);
+  m.len = 7;
+  CHECK(!zcan_tse_write_bit_parse(&m, &p));
+}
+
+static void test_tse_cv(void) {
+  zcan_msg m;
+  zcan_tse_cv const rd = {0xC000u, 0x0211u, 0x030201u, 0};
+  zcan_tse_read_build(&m, 0xC0C2u, Z_CMD, &rd);
+  uint8_t const req[8] = {0x00, 0xC0, 0x11, 0x02, 0x01, 0x02, 0x03, 0x00};
+  CHECK(m.cmd == ZCAN_TSE_READ && m.len == 8 && memcmp(m.data, req, 8) == 0);
+  // central's result: own NId in DB1-2, value in DB8
+  uint8_t const res[8] = {0x00, 0xC0, 0x11, 0x02, 0x08, 0x00, 0x00, 0x91};
+  m = tse_rx(ZCAN_TSE_READ, Z_EVT, res, 8);
+  zcan_tse_cv p = {0, 0, 0, 0};
+  CHECK(zcan_tse_read_parse(&m, &p) && p.obj_nid == 0xC000u &&
+        p.nid == 0x0211u && p.cfg_num == 8u && p.value == 0x91u);
+  CHECK(!zcan_tse_write_parse(&m, &p));
+  CHECK(!zcan_tse_buffer_read_parse(&m, &p));
+
+  zcan_tse_cv const wr = {0xC000u, 0, 1u, 3u}; // service mode: nid 0
+  zcan_tse_write_build(&m, 0xC0C2u, Z_CMD, &wr);
+  uint8_t const wire[8] = {0x00, 0xC0, 0x00, 0x00, 0x01, 0x00, 0x00, 0x03};
+  CHECK(m.cmd == ZCAN_TSE_WRITE && m.len == 8 && memcmp(m.data, wire, 8) == 0);
+  CHECK(zcan_tse_write_parse(&m, &p) && p.nid == 0 && p.value == 3);
+  m.len = 7;
+  CHECK(!zcan_tse_write_parse(&m, &p));
+
+  zcan_tse_buffer_read_build(&m, 0xC0C2u, Z_CMD, &rd);
+  CHECK(m.cmd == ZCAN_TSE_BUFFER_READ && m.len == 7 &&
+        memcmp(m.data, req, 7) == 0);
+  p.value = 0xEE;
+  CHECK(zcan_tse_buffer_read_parse(&m, &p) && p.cfg_num == 0x030201u &&
+        p.value == 0);
+  zcan_tse_buffer_read_build(&m, 0xC000u, Z_ACK, &wr);
+  CHECK(m.len == 8 && zcan_tse_buffer_read_parse(&m, &p) && p.value == 3);
+}
+
+static void test_tse_write16(void) {
+  zcan_msg m;
+  zcan_tse_write16 const w = {0xC000u, 0x0211u, ZCAN_TSE_CV17_18, 0xC4D2u};
+  zcan_tse_write16_build(&m, 0xC0C2u, Z_CMD, &w);
+  uint8_t const wire[8] = {0x00, 0xC0, 0x11, 0x02, 0xB6, 0x06, 0xD2, 0xC4};
+  CHECK(m.cmd == ZCAN_TSE_WRITE16 && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_write16 p = {0, 0, 0, 0};
+  CHECK(zcan_tse_write16_parse(&m, &p) && p.cfg_num == 1718u &&
+        p.value == 0xC4D2u);
+  m.len = 6;
+  CHECK(!zcan_tse_write16_parse(&m, &p));
+}
+
+static void test_tse_find(void) {
+  zcan_msg m;
+  // found report: requester NId echoed, raw address, tick
+  uint8_t const stein[8] = {0xC2, 0xC0, 0x00, 0x11, 0x03, 0xC1, 0x2A, 0x00};
+  m = tse_rx(ZCAN_TSE_FIND, Z_ACK, stein, 8);
+  zcan_tse_find p = {0, 0, 0, 0};
+  CHECK(zcan_tse_find_parse(&m, &p) && p.sys_nid == 0xC0C2u &&
+        p.sub == ZCAN_TSE_FIND_FOUND && p.value == 0xC103u && p.time == 42u);
+  zcan_tse_find_build(&m, 0x9A01u, Z_ACK, &p);
+  CHECK(m.cmd == ZCAN_TSE_FIND && m.mode == Z_ACK && m.len == 8 &&
+        memcmp(m.data, stein, sizeof stein) == 0);
+  // start request; a short frame keeps sub
+  zcan_tse_find const start = {0xC0C2u, ZCAN_TSE_FIND_START, 0, 30000u};
+  zcan_tse_find_build(&m, 0xC0C2u, Z_REQ, &start);
+  CHECK(m.mode == Z_REQ && m.len == 8 && m.data[2] == 0x00 &&
+        m.data[3] == 0x10);
+  m.len = 4;
+  CHECK(zcan_tse_find_parse(&m, &p) && p.sub == ZCAN_TSE_FIND_START &&
+        p.value == 0 && p.time == 0);
+  m.len = 3;
+  CHECK(!zcan_tse_find_parse(&m, &p));
+}
+
+static void test_tse_stock(void) {
+  zcan_msg m;
+  zcan_tse_stock const st = {0xC000u, ZCAN_TSE_STOCK_RESULT, 0x87654321u};
+  zcan_tse_stock_build(&m, 0xC000u, Z_ACK, &st);
+  uint8_t const wire[8] = {0x00, 0xC0, 0x01, 0x01, 0x21, 0x43, 0x65, 0x87};
+  CHECK(m.cmd == ZCAN_TSE_FIND && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_stock p = {0, 0, 0};
+  CHECK(zcan_tse_stock_parse(&m, &p) && p.uid == 0x87654321u);
+  m.data[2] = 0x00; // sub 0x0100: not a stock result
+  CHECK(!zcan_tse_stock_parse(&m, &p));
+}
+
+static void test_tse_logon_ctrl(void) {
+  zcan_msg m;
+  zcan_tse_logon_ctrl const lc = {0, ZCAN_TSE_LOGON_ONCE, 64u, 100u};
+  zcan_tse_logon_ctrl_build(&m, 0xC0C2u, Z_CMD, &lc);
+  uint8_t const wire[6] = {0x02, 0x00, 0x40, 0x00, 0x64, 0x00};
+  CHECK(m.cmd == ZCAN_TSE_LOGON_CTRL && m.len == 6 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_logon_ctrl p = {1, 1, 1, 1};
+  CHECK(zcan_tse_logon_ctrl_parse(&m, &p) && p.obj_nid == 0 &&
+        p.ctrl == ZCAN_TSE_LOGON_ONCE && p.count == 64u && p.ticks == 100u);
+  uint8_t const dlc8[8] = {0x00, 0xC0, 0x01, 0x02, 0x20, 0x00, 0x64, 0x00};
+  m = tse_rx(ZCAN_TSE_LOGON_CTRL, Z_CMD, dlc8, 8);
+  CHECK(zcan_tse_logon_ctrl_parse(&m, &p) && p.obj_nid == 0xC000u &&
+        p.ctrl == (ZCAN_TSE_LOGON_NEW_SESSION | ZCAN_TSE_LOGON_FULL) &&
+        p.count == 32u);
+  m.len = 7;
+  CHECK(!zcan_tse_logon_ctrl_parse(&m, &p));
+}
+
+static void test_tse_logon_result(void) {
+  zcan_msg m;
+  zcan_tse_logon_result const lr = {
+    ZCAN_TSE_LOGON_RESULT_INFO, 0x091u, 0x87654321u, 0x0211u};
+  zcan_tse_logon_result_build(&m, 0xC000u, Z_EVT, &lr);
+  uint8_t const wire[8] = {0x12, 0x09, 0x21, 0x43, 0x65, 0x87, 0x11, 0x02};
+  CHECK(m.cmd == ZCAN_TSE_LOGON_RESULT && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_logon_result p = {0, 0, 0, 0};
+  CHECK(zcan_tse_logon_result_parse(&m, &p) &&
+        p.ctrl == ZCAN_TSE_LOGON_RESULT_INFO && p.vendor == 0x091u &&
+        p.uid == 0x87654321u && p.nid == 0x0211u);
+  m.len = 7;
+  CHECK(!zcan_tse_logon_result_parse(&m, &p));
+}
+
+static void test_tse_logon_assign(void) {
+  zcan_msg m;
+  zcan_tse_logon_assign const la = {0x0211u, 0x0091u, 0x87654321u};
+  zcan_tse_logon_assign_build(&m, 0xC0C2u, Z_CMD, &la);
+  uint8_t const wire[8] = {0x11, 0x02, 0x91, 0x00, 0x21, 0x43, 0x65, 0x87};
+  CHECK(m.cmd == ZCAN_TSE_LOGON_ASSIGN && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_logon_assign p = {0, 0, 0};
+  CHECK(zcan_tse_logon_assign_parse(&m, &p) && p.nid == 0x0211u &&
+        p.vendor == 0x91u && p.uid == 0x87654321u);
+  m.len = 7;
+  CHECK(!zcan_tse_logon_assign_parse(&m, &p));
+}
+
+static void test_tse_gui(void) {
+  zcan_msg m;
+  zcan_tse_gui const g = {0x0211u, ZCAN_TSE_GUI_ZIMO, 0};
+  zcan_tse_gui_build(&m, 0xC0C2u, Z_CMD, &g);
+  uint8_t const wire[8] = {0x11, 0x02, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00};
+  CHECK(m.cmd == ZCAN_TSE_GUI && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_gui p = {0, 0, 1};
+  m.len = 4; // short request form
+  CHECK(zcan_tse_gui_parse(&m, &p) && p.nid == 0x0211u &&
+        p.action == ZCAN_TSE_GUI_ZIMO && p.data == 0);
+  m.len = 3;
+  CHECK(!zcan_tse_gui_parse(&m, &p));
+}
+
+static void test_tse_gui_progress(void) {
+  zcan_msg m;
+  zcan_tse_gui_progress const gp = {
+    0x0211u, ZCAN_TSE_GUI_INFO_BLOCK, 0x0ABCu, 0x0DEFu, 0x55u, 0x66u};
+  zcan_tse_gui_progress_build(&m, 0xC000u, Z_EVT, &gp);
+  uint8_t const wire[8] = {0x11, 0x02, 0x10, 0xBC, 0xFA, 0xDE, 0x55, 0x66};
+  CHECK(m.cmd == ZCAN_TSE_GUI_PROGRESS && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_gui_progress p = {0, 0, 0, 0, 0, 0};
+  CHECK(zcan_tse_gui_progress_parse(&m, &p) && p.tx_count == 0x0ABCu &&
+        p.rx_count == 0x0DEFu && p.bidi_crc == 0x55u && p.calc_crc == 0x66u);
+  m.len = 7;
+  CHECK(!zcan_tse_gui_progress_parse(&m, &p));
+}
+
+static void test_tse_gui_log(void) {
+  zcan_msg m;
+  zcan_tse_gui_log const gl = {0x0211u, 0x07u, 0, 0x8765u, 0x4321u};
+  zcan_tse_gui_log_build(&m, 0xC000u, Z_EVT, &gl);
+  uint8_t const wire[8] = {0x11, 0x02, 0x07, 0x00, 0x65, 0x87, 0x21, 0x43};
+  CHECK(m.cmd == ZCAN_TSE_GUI_LOG && m.len == 8 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_gui_log p = {0, 0, 1, 0, 0};
+  CHECK(zcan_tse_gui_log_parse(&m, &p) && p.num == 7 && p.state == 0 &&
+        p.data1 == 0x8765u && p.data2 == 0x4321u);
+  m.len = 7;
+  CHECK(!zcan_tse_gui_log_parse(&m, &p));
+}
+
+static void test_tse_bidi_broadcast(void) {
+  zcan_msg m;
+  zcan_tse_bidi_broadcast const bb = {0x0211u, 0x03u, 0x1234u};
+  zcan_tse_bidi_broadcast_build(&m, 0x9A01u, &bb);
+  uint8_t const wire[5] = {0x11, 0x02, 0x03, 0x12, 0x34};
+  CHECK(m.cmd == ZCAN_TSE_BIDI_BROADCAST && m.mode == Z_EVT && m.len == 5 &&
+        memcmp(m.data, wire, sizeof wire) == 0);
+  zcan_tse_bidi_broadcast p = {0, 0, 0};
+  CHECK(zcan_tse_bidi_broadcast_parse(&m, &p) && p.nid == 0x0211u &&
+        p.pin == 3 && p.data == 0x1234u);
+  m.len = 4;
+  CHECK(!zcan_tse_bidi_broadcast_parse(&m, &p));
+}
+
+static void test_tse_bidi_data(void) {
+  zcan_msg m;
+  // accessory 5, section 2, 6 groups, ID 3, data MSB first
+  uint8_t const stein[8] = {0x05, 0x30, 0x02, 0x63, 0x12, 0x34, 0x56, 0x78};
+  m = tse_rx(ZCAN_TSE_BIDI_DATA, Z_EVT, stein, 8);
+  zcan_tse_bidi_data p = {0, 0, 0, 0, 0};
+  CHECK(zcan_tse_bidi_data_parse(&m, &p) && p.nid == ZCAN_TSE_BIDI_ACC + 5u &&
+        p.pin == 2 && p.len == 6 && p.id == 3 && p.data == 0x12345678u);
+  zcan_tse_bidi_data_build(&m, 0x9A01u, &p);
+  CHECK(m.cmd == ZCAN_TSE_BIDI_DATA && m.mode == Z_EVT && m.len == 8 &&
+        memcmp(m.data, stein, sizeof stein) == 0);
+  // RailCom ACK on the data channel: DB4 0x10, data 0
+  uint8_t const ack[8] = {0x11, 0x02, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00};
+  m = tse_rx(ZCAN_TSE_BIDI_DATA, Z_EVT, ack, 8);
+  CHECK(zcan_tse_bidi_data_parse(&m, &p) && p.len == 1 && p.id == 0 &&
+        p.data == 0);
+  // short forms: only the used data bytes, missing bytes 0
+  m.len = 4;
+  CHECK(zcan_tse_bidi_data_parse(&m, &p) && p.len == 1 && p.data == 0);
+  uint8_t const dlc5[5] = {0x03, 0x00, 0x01, 0x24, 0xAB};
+  m = tse_rx(ZCAN_TSE_BIDI_DATA, Z_EVT, dlc5, 5);
+  CHECK(zcan_tse_bidi_data_parse(&m, &p) && p.nid == 3u && p.pin == 1 &&
+        p.len == 2u && p.id == 4u && p.data == 0xAB000000u);
+  m.len = 3;
+  CHECK(!zcan_tse_bidi_data_parse(&m, &p));
+}
+
+static void test_tse_wrong_cmd(void) {
+  zcan_msg m;
+  zcan_tse_cv const rd = {0xC000u, 0x0211u, 8u, 0};
+  zcan_tse_read_build(&m, 0xC0C2u, Z_CMD, &rd);
+  zcan_tse_write16 w;
+  zcan_tse_find f;
+  CHECK(!zcan_tse_write16_parse(&m, &w));
+  CHECK(!zcan_tse_find_parse(&m, &f));
+  m.group = ZCAN_GRP_DATA; // same cmd, other group
+  zcan_tse_cv p;
+  CHECK(!zcan_tse_read_parse(&m, &p));
+}
+
 int main(void) {
   test_pack_mixed_widths();
   test_id_pack();
@@ -1328,5 +1657,23 @@ int main(void) {
   test_info_zack();
   test_info_config_docu();
   test_info_time_diff_cfg();
+  test_put_read_u24();
+  test_tse_mode();
+  test_tse_info();
+  test_tse_clear();
+  test_tse_write_bit();
+  test_tse_cv();
+  test_tse_write16();
+  test_tse_find();
+  test_tse_stock();
+  test_tse_logon_ctrl();
+  test_tse_logon_result();
+  test_tse_logon_assign();
+  test_tse_gui();
+  test_tse_gui_progress();
+  test_tse_gui_log();
+  test_tse_bidi_broadcast();
+  test_tse_bidi_data();
+  test_tse_wrong_cmd();
   return fails != 0;
 }
