@@ -49,9 +49,9 @@ typedef struct {
 } zcan_tse_mode;
 
 /**
- * Values of zcan_tse_info::code. Codes marked "| n" carry a value in the low
- * bits. 0x2x00, 0x3x00: low nibble, compare ZCAN_TSE_INFO_MASK on both sides.
- * 0x4x00, 0x5000: low byte, compare 0xFF00.
+ * Values of zcan_tse_info::code. Codes marked "|" carry a value in the low
+ * bits: compare 0xFF00 on both sides (RESET: 0xF023). ZCAN_TSE_INFO_MASK keeps
+ * the low nibble and does not strip the value.
  */
 typedef enum {
   ZCAN_TSE_INFO_NONE = 0x0000,

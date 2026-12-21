@@ -1338,6 +1338,11 @@ static void test_tse_info(void) {
   m = tse_rx(ZCAN_TSE_INFO, Z_ACK, reset, 8);
   CHECK(zcan_tse_info_parse(&m, &p) &&
         (p.code & 0xF023u) == ZCAN_TSE_INFO_RESET);
+  // bit count code: count in the low nibble
+  uint8_t const byte[8] = {0x00, 0x00, 0x1D, 0x00, 0x00, 0x03, 0x30, 0x00};
+  m = tse_rx(ZCAN_TSE_INFO, Z_ACK, byte, 8);
+  CHECK(zcan_tse_info_parse(&m, &p) && p.cfg_num == 29u &&
+        (p.code & 0xFF00u) == ZCAN_TSE_INFO_BYTE && (p.code & 0xFu) == 3);
   m.len = 6;
   CHECK(!zcan_tse_info_parse(&m, &p));
 }
@@ -1419,7 +1424,7 @@ static void test_tse_write16(void) {
 
 static void test_tse_find(void) {
   zcan_msg m;
-  // found report: requester NId echoed, raw address, tick
+  // found report: DB1-2 of the start frame, raw address, time in 250 ms units
   uint8_t const stein[8] = {0xC2, 0xC0, 0x00, 0x11, 0x03, 0xC1, 0x2A, 0x00};
   m = tse_rx(ZCAN_TSE_FIND, Z_ACK, stein, 8);
   zcan_tse_find p = {0, 0, 0, 0};
@@ -1513,6 +1518,9 @@ static void test_tse_gui(void) {
   m.len = 4; // short request form
   CHECK(zcan_tse_gui_parse(&m, &p) && p.nid == 0x0211u &&
         p.action == ZCAN_TSE_GUI_ZIMO && p.data == 0);
+  uint8_t const full[8] = {0x11, 0x02, 0x00, 0x10, 0x01, 0x02, 0x03, 0x04};
+  m = tse_rx(ZCAN_TSE_GUI, Z_ACK, full, 8);
+  CHECK(zcan_tse_gui_parse(&m, &p) && p.data == 0x04030201u);
   m.len = 3;
   CHECK(!zcan_tse_gui_parse(&m, &p));
 }
