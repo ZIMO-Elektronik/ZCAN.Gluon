@@ -100,6 +100,9 @@ void zcan_put_u16(zcan_msg* m, uint16_t v);
 /** Append v little-endian at data[len], len += 4. Nothing if it does not fit */
 void zcan_put_u32(zcan_msg* m, uint32_t v);
 
+/** Append the low 3 bytes of v little-endian, len += 3. Nothing if no fit */
+void zcan_put_u24(zcan_msg* m, uint32_t v);
+
 /**
  * Sequential payload reader for parsing; the counterpart of zcan_put_u8() etc.
  * A read past len sets ok = false and returns 0; once ok is false every
@@ -122,3 +125,6 @@ uint16_t zcan_read_u16(zcan_reader* r);
 
 /** Read little-endian data[pos..pos+3], pos += 4 */
 uint32_t zcan_read_u32(zcan_reader* r);
+
+/** Read little-endian data[pos..pos+2] as a 24-bit value, pos += 3 */
+uint32_t zcan_read_u24(zcan_reader* r);
